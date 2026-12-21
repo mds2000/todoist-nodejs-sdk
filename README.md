@@ -3,6 +3,8 @@
 [![npm version](https://badge.fury.io/js/todoist-nodejs-sdk.svg)](https://badge.fury.io/js/todoist-nodejs-sdk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+> **🚧 Work in Progress**: This SDK is actively being developed and will be continuously updated to provide comprehensive coverage of the entire Todoist API. New endpoints and features are being added regularly. Check the [changelog](CHANGELOG.md) for the latest updates!
+
 An unofficial, lightweight TypeScript/JavaScript SDK for integrating with the Todoist API in Node.js applications.
 
 ## Installation
@@ -28,7 +30,7 @@ const todoist = new Todoist({
   apiKey: 'your-api-token-here',
 });
 
-// Get all projects
+// Get every project (walks all pages for you)
 const projects = await todoist.projects.getProjects();
 console.log('Your projects:', projects);
 
@@ -39,13 +41,57 @@ console.log('Project details:', project);
 
 ## Usage Examples
 
+### Today view (tasks due today + overdue)
+
+```typescript
+// Walks every cursor page and returns Task[]
+const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' });
+
+for (const task of today) {
+  console.log(task.content, task.due?.date, task.priority); // priority: 1 = normal … 4 = urgent
+}
+```
+
+### Pagination
+
+List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
+
+- **List methods** (`getTasks`, `getTasksByFilter`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`) return a single page, for when you want to paginate yourself:
+
+```typescript
+type Paginated<T> = {
+  results: T[];
+  nextCursor: string | null; // null when there are no more pages
+};
+
+// Fetch page by page (limit is the page size: 50 by default, max 200)
+let cursor: string | undefined;
+do {
+  const page = await todoist.tasks.getTasksByFilterPage({ query: 'today | overdue', limit: 100, cursor });
+  console.log(page.results.length);
+  cursor = page.nextCursor ?? undefined;
+} while (cursor);
+```
+
+### Labels
+
+```typescript
+// Every personal label
+const labels = await todoist.labels.getLabels();
+// [{ id, name, color, orderKey, isFavorite }, ...]
+
+// Or one page at a time
+const { results, nextCursor } = await todoist.labels.getLabelsPage({ limit: 50 });
+```
+
 ### Project Management
 
 ```typescript
-// Get all projects
+// Get every project
 const projects = await todoist.projects.getProjects();
 
-// Get archived projects
+// Get every archived project
 const archivedProjects = await todoist.projects.getArchivedProjects();
 
 // Create a new project
@@ -76,12 +122,12 @@ const permissions = await todoist.projects.getProjectPermissions();
 ### Task Management
 
 ```typescript
-// Get tasks by project
+// Get every task in a project
 const tasks = await todoist.tasks.getTasks({
   projectId: 'project-id',
 });
 
-// Get tasks by section
+// Get tasks in a section
 const sectionTasks = await todoist.tasks.getTasks({
   sectionId: 'section-id',
 });
@@ -95,6 +141,61 @@ const labeledTasks = await todoist.tasks.getTasks({
 const specificTasks = await todoist.tasks.getTasks({
   ids: ['task-id-1', 'task-id-2'],
 });
+
+// Create a new task
+const newTask = await todoist.tasks.createTask({
+  content: 'Buy groceries',
+  description: 'Weekly shopping list',
+  projectId: 'project-id',
+  priority: 2,
+  labels: ['shopping', 'urgent'],
+  dueDate: '2024-12-31',
+});
+
+// Get a specific task by ID
+const task = await todoist.tasks.getTaskById('task-id');
+
+// Get completed tasks
+const completedTasks = await todoist.tasks.getCompletedTasks({
+  sortBy: 'completionDate',
+  projectId: 'project-id',
+  limit: 10,
+});
+
+// Get tasks by filter (at most 20)
+const urgentTasks = await todoist.tasks.getTasksByFilter({
+  query: '@urgent',
+  limit: 20,
+});
+
+// Quick add a task
+const quickTask = await todoist.tasks.quickAddTask({
+  text: 'Call tomorrow',
+  note: 'Birthday reminder',
+});
+
+// Update a task
+const updatedTask = await todoist.tasks.updateTask({
+  taskId: 'task-id',
+  content: 'Updated task content',
+  priority: 4,
+  labels: ['updated'],
+});
+
+// Move a task to different project
+await todoist.tasks.moveTask({
+  taskId: 'task-id',
+  projectId: 'new-project-id',
+});
+
+// Reopen a completed task
+await todoist.tasks.reopenTask('task-id');
+
+// Close a task
+await todoist.tasks.closeTask('task-id');
+
+// Delete a task
+await todoist.tasks.deleteTask('task-id');
 ```
 
 ### Error Handling
@@ -106,8 +207,13 @@ try {
   const projects = await todoist.projects.getProjects();
 } catch (error) {
   if (error instanceof TodoistError) {
-    console.error('Todoist API Error:', error.message);
-    console.error('Cause:', error.cause);
+    if (error.status === 401 || error.status === 403) {
+      // Invalid / revoked token
+    } else if (error.status === 429) {
+      // Rate limited: wait error.retryAfter seconds (when provided) before retrying
+      console.warn(`Retry after ${error.retryAfter ?? '?'}s`);
+    }
+    console.error('Todoist API Error:', error.message, error.status, error.errorTag);
   } else {
     console.error('Unexpected error:', error);
   }
@@ -130,9 +236,11 @@ new Todoist({ apiKey: string });
 
 ##### Projects
 
-- `getProjects(request?: GetProjectsRequest): Promise<Project[]>`
+- `getProjects(request?: { limit? }): Promise<Project[]>`
+- `getProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectById(projectId: string): Promise<Project>`
-- `getArchivedProjects(request?: GetArchivedProjectsRequest): Promise<Project[]>`
+- `getArchivedProjects(request?: { limit? }): Promise<Project[]>`
+- `getArchivedProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectColaborators(request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
@@ -140,12 +248,33 @@ new Todoist({ apiKey: string });
 
 ##### Sections
 
-- `getSections(request?: GetSectionsRequest): Promise<Section[]>`
+- `getSections(request?: { projectId?, limit? }): Promise<Section[]>`
+- `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
+- `getSectionById(sectionId: string): Promise<Section>`
+- `updateSection(request: UpdateSectionRequest): Promise<Section>`
+- `deleteSection(sectionId: string): Promise<void>`
+
+##### Labels
+
+- `getLabels(request?: { limit? }): Promise<Label[]>`
+- `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
 
 ##### Tasks
 
-- `getTasks(request: GetAllTasksRequest): Promise<Task[]>`
+- `getTasks(request?: GetTasksRequest): Promise<Task[]>`
+- `getTasksPage(request?: GetTasksPageRequest): Promise<Paginated<Task>>`
+- `createTask(request: CreateTaskRequest): Promise<Task>`
+- `getTaskById(taskId: string): Promise<Task>`
+- `getCompletedTasks(request: GetCompletedTasksRequest): Promise<CompletedTask[]>`
+- `getTasksByFilter(request: GetTasksByFilterRequest): Promise<Task[]>`
+- `getTasksByFilterPage(request: GetTasksByFilterPageRequest): Promise<Paginated<Task>>`
+- `quickAddTask(request: QuickAddTaskRequest): Promise<Task>`
+- `reopenTask(taskId: string): Promise<void>`
+- `closeTask(taskId: string): Promise<void>`
+- `moveTask(request: MoveTaskRequest): Promise<void>`
+- `updateTask(request: UpdateTaskRequest): Promise<Task>`
+- `deleteTask(taskId: string): Promise<void>`
 
 ## TypeScript Support
 
@@ -154,11 +283,22 @@ This SDK is written in TypeScript and includes comprehensive type definitions:
 ```typescript
 import {
   Todoist,
-  Project,
-  Task,
-  CreateProjectRequest,
-  UpdateProjectRequest,
-  GetAllTasksRequest,
+  TodoistError,
+  type Task,
+  type Due,
+  type Deadline,
+  type Duration,
+  type Project,
+  type Section,
+  type Label,
+  type Paginated,
+  type CompletedTask,
+  type GetTasksRequest,
+  type GetTasksByFilterRequest,
+  type GetTasksByFilterPageRequest,
+  type CreateTaskRequest,
+  type UpdateTaskRequest,
+  // ...and every other request type
 } from 'todoist-nodejs-sdk';
 ```
 
@@ -229,8 +369,11 @@ npm run build
 ### 🧪 Testing
 
 ```bash
-# Run linting
+# Type-check
 npm run lint
+
+# Unit tests
+npm test
 
 # Build the project
 npm run build

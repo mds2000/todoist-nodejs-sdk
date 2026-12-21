@@ -1,0 +1,202 @@
+import { Project, Todoist, TodoistError } from '../index';
+import { API, calledUrl, errorResponse, okResponse, rawProject, rawWorkspaceProject } from './helpers';
+
+const expectedProject: Project = {
+  id: '6Jf8VQXxpwv56VQ7',
+  name: 'Inbox',
+  description: '',
+  color: 'charcoal',
+  viewStyle: 'list',
+  icon: null,
+  orderKey: 'a1',
+  defaultOrderKey: null,
+  isCollapsed: false,
+  isArchived: false,
+  isDeleted: false,
+  isFavorite: true,
+  isFrozen: false,
+  isShared: false,
+  canAssignTasks: false,
+  canComment: true,
+  inboxProject: true,
+  creatorUid: '2671355',
+  role: null,
+  parentId: null,
+  publicKey: 'abc-123',
+  createdAt: '2024-12-01T09:00:00Z',
+  updatedAt: '2025-01-17T10:30:00Z',
+};
+
+describe('Todoist Projects', () => {
+  let todoist: Todoist;
+  let mockFetch: jest.Mock;
+
+  beforeEach(() => {
+    todoist = new Todoist({ apiKey: 'test-api-key' });
+    mockFetch = jest.fn();
+    global.fetch = mockFetch;
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  describe('getProjectById', () => {
+    it('maps a personal project', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      const project = await todoist.projects.getProjectById('6Jf8VQXxpwv56VQ7');
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/6Jf8VQXxpwv56VQ7`);
+      expect(project).toEqual(expectedProject);
+      expect(project).not.toHaveProperty('workspaceId');
+      expect(project).not.toHaveProperty('childOrder');
+    });
+
+    it('maps workspace-only fields', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawWorkspaceProject()));
+      const project = await todoist.projects.getProjectById('wsProject1');
+      expect(project).toMatchObject({
+        id: 'wsProject1',
+        inboxProject: false,
+        workspaceId: '123456',
+        folderId: null,
+        collaboratorRoleDefault: 'READ_WRITE',
+        isInviteOnly: null,
+        isLinkSharingEnabled: true,
+        status: 'IN_PROGRESS',
+        isPendingDefaultCollaboratorInvites: false,
+        isProjectInsightsEnabled: false,
+      });
+    });
+
+    it('requires projectId', async () => {
+      await expect(todoist.projects.getProjectById('')).rejects.toThrow('projectId is required to getProjectById');
+    });
+
+    it('handles API errors', async () => {
+      mockFetch.mockResolvedValue(errorResponse(404, { error: 'Project not found' }));
+      await expect(todoist.projects.getProjectById('123')).rejects.toThrow(TodoistError);
+    });
+  });
+
+  describe('getProjectsPage', () => {
+    it('sends cursor/limit and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawProject()], next_cursor: 'n.c' }));
+      const page = await todoist.projects.getProjectsPage({ cursor: 'a.b', limit: 5 });
+      const url = calledUrl(mockFetch);
+      expect(url.pathname).toBe('/api/v1/projects');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ cursor: 'a.b', limit: '5' });
+      expect(page).toEqual({ results: [expectedProject], nextCursor: 'n.c' });
+    });
+
+    it('works without params', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      await expect(todoist.projects.getProjectsPage()).resolves.toEqual({ results: [], nextCursor: null });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects`);
+    });
+  });
+
+  describe('getProjects', () => {
+    it('keeps returning Project[] and walks every page', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: '1' })], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: '2' })], next_cursor: null }));
+      const projects = await todoist.projects.getProjects();
+      expect(Array.isArray(projects)).toBe(true);
+      expect(projects.map((p) => p.id)).toEqual(['1', '2']);
+      expect(projects[0]).toEqual({ ...expectedProject, id: '1' });
+      expect(calledUrl(mockFetch, 1).searchParams.get('cursor')).toBe('c2.x');
+    });
+
+    it('keeps the 0.0.12 meaning of limit (at most N projects)', async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ results: [rawProject({ id: '1' }), rawProject({ id: '2' })], next_cursor: 'c2.x' }),
+      );
+      const projects = await todoist.projects.getProjects({ limit: 2 });
+      expect(projects).toHaveLength(2);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('2');
+    });
+  });
+
+  describe('getArchivedProjects / getArchivedProjectsPage', () => {
+    it('getArchivedProjectsPage returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawProject({ is_archived: true })], next_cursor: null }));
+      const page = await todoist.projects.getArchivedProjectsPage({ limit: 10 });
+      const url = calledUrl(mockFetch);
+      expect(url.pathname).toBe('/api/v1/projects/archived');
+      expect(url.searchParams.get('limit')).toBe('10');
+      expect(page.results[0]?.isArchived).toBe(true);
+      expect(page.nextCursor).toBeNull();
+    });
+
+    it('getArchivedProjects keeps returning Project[] and walks pages', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: 'a' })], next_cursor: 'c.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: 'b' })], next_cursor: null }));
+      const projects = await todoist.projects.getArchivedProjects();
+      expect(projects.map((p) => p.id)).toEqual(['a', 'b']);
+      expect(calledUrl(mockFetch, 1).pathname).toBe('/api/v1/projects/archived');
+    });
+  });
+
+  describe('getProjectColaborators', () => {
+    it('gets project collaborators', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse({
+          results: [
+            { id: 'user1', name: 'John Doe', email: 'john@example.com' },
+            { id: 'user2', name: 'Jane Smith', email: 'jane@example.com' },
+          ],
+        }),
+      );
+      const collaborators = await todoist.projects.getProjectColaborators({ projectId: '123', limit: 10 });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/123/collaborators?limit=10`);
+      expect(collaborators).toHaveLength(2);
+      expect(collaborators[1]?.email).toBe('jane@example.com');
+    });
+
+    it('requires projectId', async () => {
+      await expect(todoist.projects.getProjectColaborators({ projectId: '' })).rejects.toThrow(
+        'projectId is required to getProjectColaborators',
+      );
+    });
+  });
+
+  describe('getProjectPermissions', () => {
+    it('gets project permissions', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse({
+          project_collaborator_actions: [{ name: 'CREATOR', actions: [{ name: 'edit' }, { name: 'delete' }] }],
+          workspace_collaborator_actions: [{ name: 'ADMIN', actions: [{ name: 'manage' }] }],
+        }),
+      );
+      const permissions = await todoist.projects.getProjectPermissions();
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/permissions`);
+      expect(permissions.projectCollaboratorActions[0]?.actions).toContain('edit');
+      expect(permissions.workspaceCollaboratorActions).toHaveLength(1);
+    });
+  });
+
+  describe('createProject / updateProject', () => {
+    it('createProject maps with the shared mapper', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject({ name: 'New', inbox_project: false })));
+      const project = await todoist.projects.createProject({ name: 'New' });
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(project).toEqual({ ...expectedProject, name: 'New', inboxProject: false });
+    });
+
+    it('updateProject sends snake_case body and maps', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject({ name: 'Renamed' })));
+      const project = await todoist.projects.updateProject({ projectId: '123', name: 'Renamed', viewStyle: 'board' });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/123`);
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'Renamed', view_style: 'board' });
+      expect(project.name).toBe('Renamed');
+    });
+
+    it('updateProject requires projectId', async () => {
+      await expect(todoist.projects.updateProject({ projectId: '' })).rejects.toThrow(
+        'projectId is required to updateProject',
+      );
+    });
+  });
+});
