@@ -66,8 +66,8 @@ console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`, `getComments`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`, `getCommentsPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -112,6 +112,29 @@ const updatedLabel = await todoist.labels.updateLabel({
 
 // Delete a label (also removes it from every task)
 await todoist.labels.deleteLabel('label-id');
+```
+
+### Comments
+
+```typescript
+// Every comment of a task (or of a project, with projectId instead of taskId)
+const comments = await todoist.comments.getComments({ taskId: 'task-id' });
+
+// Add a comment. Pass exactly one of taskId and projectId
+const comment = await todoist.comments.createComment({
+  taskId: 'task-id',
+  content: 'The agenda is **ready**',
+  attachment: {
+    fileName: 'agenda.pdf',
+    fileType: 'application/pdf',
+    fileUrl: 'https://example.com/agenda.pdf',
+  },
+});
+
+// Get, edit and delete a comment
+const sameComment = await todoist.comments.getCommentById(comment.id);
+await todoist.comments.updateComment({ commentId: comment.id, content: 'The agenda has changed' });
+await todoist.comments.deleteComment(comment.id);
 ```
 
 ### Project Management
@@ -356,6 +379,15 @@ new Todoist({ apiKey: string });
 - `updateLabel(request: UpdateLabelRequest): Promise<Label>`
 - `deleteLabel(labelId: string): Promise<void>`
 
+##### Comments
+
+- `getComments(request: { taskId | projectId, limit? }): Promise<Comment[]>`
+- `getCommentsPage(request: { taskId | projectId, cursor?, limit? }): Promise<Paginated<Comment>>`
+- `getCommentById(commentId: string): Promise<Comment>`
+- `createComment(request: CreateCommentRequest): Promise<Comment>`
+- `updateComment(request: UpdateCommentRequest): Promise<Comment>`
+- `deleteComment(commentId: string): Promise<void>`
+
 ##### Tasks
 
 - `getTasks(request?: GetTasksRequest): Promise<Task[]>`
@@ -388,6 +420,7 @@ import {
   type Project,
   type Section,
   type Label,
+  type Comment,
   type User,
   type Paginated,
   type CompletedTask,

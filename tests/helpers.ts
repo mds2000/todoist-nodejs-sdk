@@ -200,3 +200,16 @@ export const rawLabel = (overrides: Record<string, unknown> = {}) => ({
   is_favorite: true,
   ...overrides,
 });
+
+export const rawComment = (overrides: Record<string, unknown> = {}) => ({
+  id: '6XGgmFQrx44wfGHr',
+  posted_uid: '1234567',
+  content: 'Looks good to me.',
+  file_attachment: null,
+  uids_to_notify: ['1234567'],
+  is_deleted: false,
+  posted_at: '2025-01-15T10:30:00Z',
+  reactions: { '👍': ['1234567'] },
+  attribution: {},
+  ...overrides,
+});
