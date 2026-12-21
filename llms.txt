@@ -59,6 +59,18 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getCompletedTasks({ sortBy: 'completionDate' | 'dueDate', since, until, projectId?, sectionId?, limit?, cursor? }): Promise<CompletedTask[]>` (`since` and `until` are required at runtime, although the type marks them optional; at most 3 months apart by completion date and 6 weeks by due date)
 - `getCompletedTasksPage({ ...same filters, cursor?, limit? }): Promise<Paginated<CompletedTask>>`
 
+## reminders
+
+Availability depends on the user plan: a reminder it does not allow fails with `status` 403 and `errorTag` `PREMIUM_ONLY`. Location reminders are not supported.
+
+- `getReminders({ taskId?, limit? }?): Promise<Reminder[]>`
+- `getRemindersPage({ taskId?, cursor?, limit? }?): Promise<Paginated<Reminder>>`
+- `getReminderById(reminderId): Promise<Reminder>`
+- `createReminder({ type: 'relative', taskId, minuteOffset, service?, isUrgent?, notifyUid? }): Promise<Reminder>` (`minuteOffset` is minutes before the task due time, 0 for at the due time; the task needs a due date with a time)
+- `createReminder({ type: 'absolute', taskId, due, service?, isUrgent?, notifyUid? }): Promise<Reminder>` (`due` is `{ date?, string?, lang?, timezone?, isRecurring? }`, with `date` or `string` required, and a time)
+- `updateReminder({ reminderId, minuteOffset?, due?, service?, isUrgent?, notifyUid? }): Promise<Reminder>`
+- `deleteReminder(reminderId): Promise<void>`
+
 ## Errors
 
 Every failure throws `TodoistError`, with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.

@@ -24,6 +24,8 @@ export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
 export type RawSection = Schemas['SectionOrderKeyView'];
 export type RawLabel = Schemas['LabelOrderKeyRestView'];
+export type RawReminder = Schemas['NotificationSyncView'];
+export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
 
 /** Standard cursor-paginated response. */
 export interface RawPage<T> {

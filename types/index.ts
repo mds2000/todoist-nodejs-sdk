@@ -2,5 +2,6 @@
 export * from './common';
 export * from './labels';
 export * from './projects';
+export * from './reminders';
 export * from './sections';
 export * from './tasks';

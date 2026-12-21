@@ -56,8 +56,8 @@ for (const task of today) {
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -200,6 +200,38 @@ await todoist.tasks.closeTask('task-id');
 await todoist.tasks.deleteTask('task-id');
 ```
 
+### Reminders
+
+Which reminders you can add depends on the user's Todoist plan. When the plan does not allow one, the API responds with status 403 and `errorTag` `PREMIUM_ONLY`.
+
+```typescript
+// Get every reminder of a task
+const reminders = await todoist.reminders.getReminders({ taskId: 'task-id' });
+
+// Remind 30 minutes before the task is due (0 = at the due time). The task needs a due date with a time
+const relativeReminder = await todoist.reminders.createReminder({
+  type: 'relative',
+  taskId: 'task-id',
+  minuteOffset: 30,
+});
+
+// Remind at a fixed date and time
+const absoluteReminder = await todoist.reminders.createReminder({
+  type: 'absolute',
+  taskId: 'task-id',
+  due: { date: '2025-02-12T09:00:00', timezone: 'Europe/Madrid' }, // or { string: 'tomorrow at 9am' }
+});
+
+// Update a reminder
+const updatedReminder = await todoist.reminders.updateReminder({
+  reminderId: 'reminder-id',
+  minuteOffset: 0,
+});
+
+// Delete a reminder
+await todoist.reminders.deleteReminder('reminder-id');
+```
+
 ### Error Handling
 
 ```typescript
@@ -278,6 +310,15 @@ new Todoist({ apiKey: string });
 - `moveTask(request: MoveTaskRequest): Promise<void>`
 - `updateTask(request: UpdateTaskRequest): Promise<Task>`
 - `deleteTask(taskId: string): Promise<void>`
+
+##### Reminders
+
+- `getReminders(request?: { taskId?, limit? }): Promise<Reminder[]>`
+- `getRemindersPage(request?: { taskId?, cursor?, limit? }): Promise<Paginated<Reminder>>`
+- `getReminderById(reminderId: string): Promise<Reminder>`
+- `createReminder(request: CreateReminderRequest): Promise<Reminder>`
+- `updateReminder(request: UpdateReminderRequest): Promise<Reminder>`
+- `deleteReminder(reminderId: string): Promise<void>`
 
 ## TypeScript Support
 
