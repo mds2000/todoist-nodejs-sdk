@@ -1,0 +1,101 @@
+import type { ListRequest, PaginationRequest } from './common';
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  viewStyle: string;
+  icon: string | null;
+  orderKey: string | null;
+  defaultOrderKey: string | null;
+  isCollapsed: boolean;
+  isArchived: boolean;
+  isDeleted: boolean;
+  isFavorite: boolean;
+  isFrozen: boolean;
+  isShared: boolean;
+  canAssignTasks: boolean;
+  canComment: boolean;
+  /** Always `false` for workspace projects. */
+  inboxProject: boolean;
+  creatorUid: string | null;
+  role: string | null;
+  parentId: string | null;
+  publicKey: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  /** @deprecated Not returned by API v1 (always `undefined`). Use `orderKey`. */
+  childOrder?: number;
+  /** @deprecated Not returned by API v1 (always `undefined`). Use `defaultOrderKey`. */
+  defaultOrder?: number;
+  // Workspace-only fields (absent on personal projects)
+  workspaceId?: string;
+  folderId?: string | null;
+  collaboratorRoleDefault?: string;
+  isInviteOnly?: boolean | null;
+  isLinkSharingEnabled?: boolean;
+  status?: 'PLANNED' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED' | 'CANCELED';
+  isPendingDefaultCollaboratorInvites?: boolean;
+  isProjectInsightsEnabled?: boolean;
+}
+
+export interface ProjectColaborator {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export enum ProjectCollaboratorActionName {
+  CREATOR = 'CREATOR',
+  ADMIN = 'ADMIN',
+  READ_WRITE = 'READ_WRITE',
+  READ_ONLY = 'READ_ONLY',
+}
+
+export interface Action {
+  name: string;
+}
+
+export interface CollaboratorAction {
+  actions: Action[];
+  name: ProjectCollaboratorActionName;
+}
+
+export interface ProjectPermissions {
+  projectCollaboratorActions: CollaboratorAction[];
+  workspaceCollaboratorActions: CollaboratorAction[];
+}
+
+export interface GetProjectsRequest extends ListRequest {}
+
+export interface GetProjectsPageRequest extends PaginationRequest {}
+
+export interface GetArchivedProjectsRequest extends ListRequest {}
+
+export interface GetArchivedProjectsPageRequest extends PaginationRequest {}
+
+export interface GetProjectColaboratorsRequest {
+  projectId: string;
+  limit?: number;
+  publicKey?: string;
+}
+
+export interface CreateProjectRequest {
+  name: string;
+  description?: string;
+  parentId?: string | number;
+  color?: string | number;
+  isFavorite?: boolean;
+  viewStyle?: string;
+}
+
+export interface UpdateProjectRequest {
+  projectId: string;
+  name?: string;
+  description?: string;
+  color?: string | number;
+  isFavorite?: boolean;
+  viewStyle?: string;
+  isCollapsed?: boolean;
+}

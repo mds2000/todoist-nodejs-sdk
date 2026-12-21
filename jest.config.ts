@@ -5,7 +5,7 @@ const config: Config = {
   testEnvironment: 'node',
   testMatch: ['**/*.spec.ts'],
   coverageDirectory: 'coverage',
-  collectCoverageFrom: ['index.ts', 'types.ts', 'mappers.ts', 'pagination.ts'],
+  collectCoverageFrom: ['*.ts', '{mappers,resources,types}/**/*.ts', '!jest.config.ts'],
   moduleFileExtensions: ['ts', 'js'],
   verbose: true,
 };
