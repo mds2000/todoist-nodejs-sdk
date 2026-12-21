@@ -16,6 +16,10 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - Nullable fields are `null`, not `undefined`.
 - Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
 
+## user
+
+- `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+
 ## projects
 
 - `getProjects({ limit? }?): Promise<Project[]>`
