@@ -145,6 +145,19 @@ describe('collectAllPages', () => {
   it('returns a single page when nextCursor is null', async () => {
     const fetchPage = jest.fn().mockResolvedValue({ results: [1, 2], nextCursor: null });
     await expect(collectAllPages(fetchPage)).resolves.toEqual([1, 2]);
-    expect(fetchPage).toHaveBeenCalledWith(undefined);
+    expect(fetchPage).toHaveBeenCalledWith(undefined, 200);
+  });
+
+  it('caps the page size at 200 and trims to maxResults', async () => {
+    const fetchPage = jest
+      .fn()
+      .mockResolvedValueOnce({ results: Array.from({ length: 200 }, (_, i) => i), nextCursor: 'c.x' })
+      .mockResolvedValueOnce({ results: Array.from({ length: 50 }, (_, i) => 200 + i), nextCursor: 'd.x' });
+    const result = await collectAllPages(fetchPage, 250);
+    expect(result).toHaveLength(250);
+    expect(fetchPage.mock.calls).toEqual([
+      [undefined, 200],
+      ['c.x', 50],
+    ]);
   });
 });

@@ -78,10 +78,10 @@ describe('Todoist Projects', () => {
     });
   });
 
-  describe('getProjects', () => {
+  describe('getProjectsPage', () => {
     it('sends cursor/limit and returns a mapped page', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [rawProject()], next_cursor: 'n.c' }));
-      const page = await todoist.projects.getProjects({ cursor: 'a.b', limit: 5 });
+      const page = await todoist.projects.getProjectsPage({ cursor: 'a.b', limit: 5 });
       const url = calledUrl(mockFetch);
       expect(url.pathname).toBe('/api/v1/projects');
       expect(Object.fromEntries(url.searchParams)).toEqual({ cursor: 'a.b', limit: '5' });
@@ -90,26 +90,38 @@ describe('Todoist Projects', () => {
 
     it('works without params', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
-      await expect(todoist.projects.getProjects()).resolves.toEqual({ results: [], nextCursor: null });
+      await expect(todoist.projects.getProjectsPage()).resolves.toEqual({ results: [], nextCursor: null });
       expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects`);
     });
   });
 
-  describe('getAllProjects', () => {
-    it('walks every page', async () => {
+  describe('getProjects', () => {
+    it('keeps returning Project[] and walks every page', async () => {
       mockFetch
         .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: '1' })], next_cursor: 'c2.x' }))
         .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: '2' })], next_cursor: null }));
-      const projects = await todoist.projects.getAllProjects();
+      const projects = await todoist.projects.getProjects();
+      expect(Array.isArray(projects)).toBe(true);
       expect(projects.map((p) => p.id)).toEqual(['1', '2']);
+      expect(projects[0]).toEqual({ ...expectedProject, id: '1' });
       expect(calledUrl(mockFetch, 1).searchParams.get('cursor')).toBe('c2.x');
+    });
+
+    it('keeps the 0.0.12 meaning of limit (at most N projects)', async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ results: [rawProject({ id: '1' }), rawProject({ id: '2' })], next_cursor: 'c2.x' }),
+      );
+      const projects = await todoist.projects.getProjects({ limit: 2 });
+      expect(projects).toHaveLength(2);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('2');
     });
   });
 
-  describe('getArchivedProjects', () => {
-    it('sends cursor/limit and returns a mapped page', async () => {
+  describe('getArchivedProjects / getArchivedProjectsPage', () => {
+    it('getArchivedProjectsPage returns a mapped page', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [rawProject({ is_archived: true })], next_cursor: null }));
-      const page = await todoist.projects.getArchivedProjects({ limit: 10 });
+      const page = await todoist.projects.getArchivedProjectsPage({ limit: 10 });
       const url = calledUrl(mockFetch);
       expect(url.pathname).toBe('/api/v1/projects/archived');
       expect(url.searchParams.get('limit')).toBe('10');
@@ -117,12 +129,13 @@ describe('Todoist Projects', () => {
       expect(page.nextCursor).toBeNull();
     });
 
-    it('getAllArchivedProjects walks pages', async () => {
+    it('getArchivedProjects keeps returning Project[] and walks pages', async () => {
       mockFetch
         .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: 'a' })], next_cursor: 'c.x' }))
         .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: 'b' })], next_cursor: null }));
-      const projects = await todoist.projects.getAllArchivedProjects();
+      const projects = await todoist.projects.getArchivedProjects();
       expect(projects.map((p) => p.id)).toEqual(['a', 'b']);
+      expect(calledUrl(mockFetch, 1).pathname).toBe('/api/v1/projects/archived');
     });
   });
 

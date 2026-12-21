@@ -31,7 +31,7 @@ const todoist = new Todoist({
 });
 
 // Get every project (walks all pages for you)
-const projects = await todoist.projects.getAllProjects();
+const projects = await todoist.projects.getProjects();
 console.log('Your projects:', projects);
 
 // Get a specific project
@@ -45,7 +45,7 @@ console.log('Project details:', project);
 
 ```typescript
 // Walks every cursor page and returns Task[]
-const today = await todoist.tasks.getAllTasksByFilter({ query: 'today | overdue' });
+const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' });
 
 for (const task of today) {
   console.log(task.content, task.due?.date, task.priority); // priority: 1 = normal … 4 = urgent
@@ -54,7 +54,10 @@ for (const task of today) {
 
 ### Pagination
 
-List endpoints are cursor-paginated by the Todoist API v1. Each paginated method returns one page:
+List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
+
+- **List methods** (`getTasks`, `getTasksByFilter`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -62,37 +65,34 @@ type Paginated<T> = {
   nextCursor: string | null; // null when there are no more pages
 };
 
-// Fetch page by page (limit defaults to 50 on the API side, max 200)
+// Fetch page by page (limit is the page size: 50 by default, max 200)
 let cursor: string | undefined;
 do {
-  const page = await todoist.tasks.getTasksByFilter({ query: 'today | overdue', limit: 100, cursor });
+  const page = await todoist.tasks.getTasksByFilterPage({ query: 'today | overdue', limit: 100, cursor });
   console.log(page.results.length);
   cursor = page.nextCursor ?? undefined;
 } while (cursor);
 ```
 
-Every paginated method has a `getAll*` counterpart that walks all pages and returns a plain array:
-`getAllTasks`, `getAllTasksByFilter`, `getAllProjects`, `getAllArchivedProjects`, `getAllSections`, `getAllLabels`.
-
 ### Labels
 
 ```typescript
 // Every personal label
-const labels = await todoist.labels.getAllLabels();
+const labels = await todoist.labels.getLabels();
 // [{ id, name, color, orderKey, isFavorite }, ...]
 
 // Or one page at a time
-const { results, nextCursor } = await todoist.labels.getLabels({ limit: 50 });
+const { results, nextCursor } = await todoist.labels.getLabelsPage({ limit: 50 });
 ```
 
 ### Project Management
 
 ```typescript
-// Get one page of projects
-const { results: projects, nextCursor } = await todoist.projects.getProjects({ limit: 50 });
+// Get every project
+const projects = await todoist.projects.getProjects();
 
 // Get every archived project
-const archivedProjects = await todoist.projects.getAllArchivedProjects();
+const archivedProjects = await todoist.projects.getArchivedProjects();
 
 // Create a new project
 const newProject = await todoist.projects.createProject({
@@ -122,23 +122,23 @@ const permissions = await todoist.projects.getProjectPermissions();
 ### Task Management
 
 ```typescript
-// Get one page of tasks in a project
-const { results: tasks, nextCursor } = await todoist.tasks.getTasks({
+// Get every task in a project
+const tasks = await todoist.tasks.getTasks({
   projectId: 'project-id',
 });
 
-// Get every task in a section
-const sectionTasks = await todoist.tasks.getAllTasks({
+// Get tasks in a section
+const sectionTasks = await todoist.tasks.getTasks({
   sectionId: 'section-id',
 });
 
 // Get tasks by label
-const labeledTasks = await todoist.tasks.getAllTasks({
+const labeledTasks = await todoist.tasks.getTasks({
   label: 'urgent',
 });
 
 // Get specific tasks by IDs
-const specificTasks = await todoist.tasks.getAllTasks({
+const specificTasks = await todoist.tasks.getTasks({
   ids: ['task-id-1', 'task-id-2'],
 });
 
@@ -162,8 +162,8 @@ const completedTasks = await todoist.tasks.getCompletedTasks({
   limit: 10,
 });
 
-// Get tasks by filter (one page)
-const { results: urgentTasks } = await todoist.tasks.getTasksByFilter({
+// Get tasks by filter (at most 20)
+const urgentTasks = await todoist.tasks.getTasksByFilter({
   query: '@urgent',
   limit: 20,
 });
@@ -236,11 +236,11 @@ new Todoist({ apiKey: string });
 
 ##### Projects
 
-- `getProjects(request?: GetProjectsRequest): Promise<Paginated<Project>>`
-- `getAllProjects(): Promise<Project[]>`
+- `getProjects(request?: { limit? }): Promise<Project[]>`
+- `getProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectById(projectId: string): Promise<Project>`
-- `getArchivedProjects(request?: GetArchivedProjectsRequest): Promise<Paginated<Project>>`
-- `getAllArchivedProjects(): Promise<Project[]>`
+- `getArchivedProjects(request?: { limit? }): Promise<Project[]>`
+- `getArchivedProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectColaborators(request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
@@ -248,8 +248,8 @@ new Todoist({ apiKey: string });
 
 ##### Sections
 
-- `getSections(request?: GetSectionsRequest): Promise<Paginated<Section>>`
-- `getAllSections(request?: { projectId?: string }): Promise<Section[]>`
+- `getSections(request?: { projectId?, limit? }): Promise<Section[]>`
+- `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
@@ -257,18 +257,18 @@ new Todoist({ apiKey: string });
 
 ##### Labels
 
-- `getLabels(request?: GetLabelsRequest): Promise<Paginated<Label>>`
-- `getAllLabels(): Promise<Label[]>`
+- `getLabels(request?: { limit? }): Promise<Label[]>`
+- `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
 
 ##### Tasks
 
-- `getTasks(request?: GetTasksRequest): Promise<Paginated<Task>>`
-- `getAllTasks(request?: Omit<GetTasksRequest, 'cursor' | 'limit'>): Promise<Task[]>`
+- `getTasks(request?: GetTasksRequest): Promise<Task[]>`
+- `getTasksPage(request?: GetTasksPageRequest): Promise<Paginated<Task>>`
 - `createTask(request: CreateTaskRequest): Promise<Task>`
 - `getTaskById(taskId: string): Promise<Task>`
 - `getCompletedTasks(request: GetCompletedTasksRequest): Promise<CompletedTask[]>`
-- `getTasksByFilter(request: GetTasksByFilterRequest): Promise<Paginated<Task>>`
-- `getAllTasksByFilter(request: GetAllTasksByFilterRequest): Promise<Task[]>`
+- `getTasksByFilter(request: GetTasksByFilterRequest): Promise<Task[]>`
+- `getTasksByFilterPage(request: GetTasksByFilterPageRequest): Promise<Paginated<Task>>`
 - `quickAddTask(request: QuickAddTaskRequest): Promise<Task>`
 - `reopenTask(taskId: string): Promise<void>`
 - `closeTask(taskId: string): Promise<void>`
@@ -295,7 +295,7 @@ import {
   type CompletedTask,
   type GetTasksRequest,
   type GetTasksByFilterRequest,
-  type GetAllTasksByFilterRequest,
+  type GetTasksByFilterPageRequest,
   type CreateTaskRequest,
   type UpdateTaskRequest,
   // ...and every other request type

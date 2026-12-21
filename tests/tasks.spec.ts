@@ -136,11 +136,11 @@ describe('Todoist Tasks', () => {
     });
   });
 
-  describe('getTasks', () => {
+  describe('getTasksPage', () => {
     it('sends snake_case query params and returns a mapped page', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [rawTask()], next_cursor: 'abc.def' }));
 
-      const page = await todoist.tasks.getTasks({
+      const page = await todoist.tasks.getTasksPage({
         projectId: 'p1',
         sectionId: 's1',
         parentId: 't0',
@@ -163,14 +163,57 @@ describe('Todoist Tasks', () => {
       });
       expect(page).toEqual({ results: [expectedTask], nextCursor: 'abc.def' });
     });
+  });
+
+  describe('getTasks', () => {
+    it('returns a mapped Task[] (same shape as 0.0.12 declared) walking every page', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '1' })], next_cursor: 'c1.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '2' })], next_cursor: null }));
+
+      const tasks = await todoist.tasks.getTasks({ projectId: 'p1', ids: ['1', '2'] });
+
+      expect(Array.isArray(tasks)).toBe(true);
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2']);
+      expect(tasks[0]).toEqual({ ...expectedTask, id: '1' });
+      expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({
+        project_id: 'p1',
+        ids: '1,2',
+        limit: '200',
+      });
+      expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({
+        project_id: 'p1',
+        ids: '1,2',
+        limit: '200',
+        cursor: 'c1.x',
+      });
+    });
+
+    it('treats limit as the maximum number of results', async () => {
+      mockFetch
+        .mockResolvedValueOnce(
+          okResponse({ results: [rawTask({ id: '1' }), rawTask({ id: '2' })], next_cursor: 'c1.x' }),
+        )
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '3' })], next_cursor: 'c2.x' }));
+
+      const tasks = await todoist.tasks.getTasks({ projectId: 'p1', limit: 3 });
+
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2', '3']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(calledUrl(mockFetch, 0).searchParams.get('limit')).toBe('3');
+      expect(calledUrl(mockFetch, 1).searchParams.get('limit')).toBe('1');
+    });
 
     it('can be called without filters', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
 
-      const page = await todoist.tasks.getTasks();
+      await expect(todoist.tasks.getTasks()).resolves.toEqual([]);
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks?limit=200`);
+    });
 
-      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks`);
-      expect(page).toEqual({ results: [], nextCursor: null });
+    it('rejects an invalid limit', async () => {
+      await expect(todoist.tasks.getTasks({ limit: 0 })).rejects.toThrow('limit must be a positive integer');
+      expect(mockFetch).not.toHaveBeenCalled();
     });
 
     it('sends the auth header', async () => {
@@ -184,25 +227,11 @@ describe('Todoist Tasks', () => {
     });
   });
 
-  describe('getAllTasks', () => {
-    it('walks every page', async () => {
-      mockFetch
-        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '1' })], next_cursor: 'c1.x' }))
-        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '2' })], next_cursor: null }));
-
-      const tasks = await todoist.tasks.getAllTasks({ projectId: 'p1' });
-
-      expect(tasks.map((t) => t.id)).toEqual(['1', '2']);
-      expect(calledUrl(mockFetch, 1).searchParams.get('project_id')).toBe('p1');
-      expect(calledUrl(mockFetch, 1).searchParams.get('cursor')).toBe('c1.x');
-    });
-  });
-
-  describe('getTasksByFilter', () => {
+  describe('getTasksByFilterPage', () => {
     it('sends the filter as `query` (not `filter`) and returns a mapped page', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [rawTask()], next_cursor: 'n.c' }));
 
-      const page = await todoist.tasks.getTasksByFilter({
+      const page = await todoist.tasks.getTasksByFilterPage({
         query: 'today | overdue',
         lang: 'en',
         limit: 25,
@@ -223,7 +252,7 @@ describe('Todoist Tasks', () => {
 
     it('forwards optional project/section/parent scoping as snake_case', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
-      await todoist.tasks.getTasksByFilter({ query: 'p1', projectId: 'p', sectionId: 's', parentId: 't' });
+      await todoist.tasks.getTasksByFilterPage({ query: 'p1', projectId: 'p', sectionId: 's', parentId: 't' });
       const params = calledUrl(mockFetch).searchParams;
       expect(params.get('project_id')).toBe('p');
       expect(params.get('section_id')).toBe('s');
@@ -231,18 +260,18 @@ describe('Todoist Tasks', () => {
     });
 
     it('validates query', async () => {
-      await expect(todoist.tasks.getTasksByFilter({ query: '' })).rejects.toThrow(
-        'query is required to getTasksByFilter',
+      await expect(todoist.tasks.getTasksByFilterPage({ query: '' })).rejects.toThrow(
+        'query is required to getTasksByFilterPage',
       );
-      await expect(todoist.tasks.getTasksByFilter({ query: 'x'.repeat(1025) })).rejects.toThrow(
+      await expect(todoist.tasks.getTasksByFilterPage({ query: 'x'.repeat(1025) })).rejects.toThrow(
         'query must be at most 1024 characters',
       );
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 
-  describe('getAllTasksByFilter', () => {
-    it('walks 3 cursor pages with the same params and max limit', async () => {
+  describe('getTasksByFilter', () => {
+    it('walks 3 cursor pages with the same params and max page size', async () => {
       mockFetch
         .mockResolvedValueOnce(
           okResponse({ results: [rawTask({ id: '1' }), rawTask({ id: '2' })], next_cursor: 'p2.x' }),
@@ -250,7 +279,7 @@ describe('Todoist Tasks', () => {
         .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '3' })], next_cursor: 'p3.x' }))
         .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '4' })], next_cursor: null }));
 
-      const tasks = await todoist.tasks.getAllTasksByFilter({ query: 'today | overdue' });
+      const tasks = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' });
 
       expect(tasks.map((t) => t.id)).toEqual(['1', '2', '3', '4']);
       expect(mockFetch).toHaveBeenCalledTimes(3);
@@ -260,8 +289,21 @@ describe('Todoist Tasks', () => {
       expect(pages[2]).toEqual({ query: 'today | overdue', limit: '200', cursor: 'p3.x' });
     });
 
-    it('requires query', async () => {
-      await expect(todoist.tasks.getAllTasksByFilter({ query: '' })).rejects.toThrow(TodoistError);
+    it('stops at limit results', async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ results: [rawTask({ id: '1' }), rawTask({ id: '2' })], next_cursor: 'p2.x' }),
+      );
+      const tasks = await todoist.tasks.getTasksByFilter({ query: 'today', limit: 2 });
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2']);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates query before calling the API', async () => {
+      await expect(todoist.tasks.getTasksByFilter({ query: '' })).rejects.toThrow(
+        'query is required to getTasksByFilter',
+      );
+      await expect(todoist.tasks.getTasksByFilter({ query: 'x'.repeat(1025) })).rejects.toThrow(TodoistError);
+      expect(mockFetch).not.toHaveBeenCalled();
     });
 
     it('propagates errors from a later page', async () => {
@@ -269,7 +311,7 @@ describe('Todoist Tasks', () => {
         .mockResolvedValueOnce(okResponse({ results: [rawTask()], next_cursor: 'p2.x' }))
         .mockResolvedValueOnce(errorResponse(429, { error: 'Too many requests' }, { 'Retry-After': '15' }));
 
-      await expect(todoist.tasks.getAllTasksByFilter({ query: 'today' })).rejects.toMatchObject({
+      await expect(todoist.tasks.getTasksByFilter({ query: 'today' })).rejects.toMatchObject({
         status: 429,
         retryAfter: 15,
       });

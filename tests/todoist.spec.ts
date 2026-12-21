@@ -43,7 +43,9 @@ describe('Todoist Class', () => {
       expect(todoist.projects).toBeDefined();
       expect(typeof todoist.projects.getProjectById).toBe('function');
       expect(typeof todoist.projects.getProjects).toBe('function');
+      expect(typeof todoist.projects.getProjectsPage).toBe('function');
       expect(typeof todoist.projects.getArchivedProjects).toBe('function');
+      expect(typeof todoist.projects.getArchivedProjectsPage).toBe('function');
       expect(typeof todoist.projects.getProjectColaborators).toBe('function');
       expect(typeof todoist.projects.getProjectPermissions).toBe('function');
       expect(typeof todoist.projects.createProject).toBe('function');
@@ -53,6 +55,7 @@ describe('Todoist Class', () => {
     it('should expose sections namespace', () => {
       expect(todoist.sections).toBeDefined();
       expect(typeof todoist.sections.getSections).toBe('function');
+      expect(typeof todoist.sections.getSectionsPage).toBe('function');
       expect(typeof todoist.sections.createSection).toBe('function');
       expect(typeof todoist.sections.getSectionById).toBe('function');
     });
@@ -61,9 +64,9 @@ describe('Todoist Class', () => {
       expect(todoist.tasks).toBeDefined();
       for (const m of [
         'getTasks',
-        'getAllTasks',
+        'getTasksPage',
         'getTasksByFilter',
-        'getAllTasksByFilter',
+        'getTasksByFilterPage',
         'getTaskById',
         'createTask',
         'updateTask',
@@ -80,7 +83,7 @@ describe('Todoist Class', () => {
 
     it('should expose labels namespace', () => {
       expect(typeof todoist.labels.getLabels).toBe('function');
-      expect(typeof todoist.labels.getAllLabels).toBe('function');
+      expect(typeof todoist.labels.getLabelsPage).toBe('function');
     });
   });
 });

@@ -74,9 +74,15 @@ export interface Paginated<T> {
   nextCursor: string | null;
 }
 
-/** Common cursor pagination params. `limit` defaults to 50 on the API side (max 200). */
+/** Cursor pagination params for `*Page` methods. `limit` is the page size: 50 by default on the API side, max 200. */
 export interface PaginationRequest {
   cursor?: string;
+  limit?: number;
+}
+
+/** Params for list methods that return every result as an array. */
+export interface ListRequest {
+  /** Maximum number of results to return. When omitted, every page is fetched. */
   limit?: number;
 }
 
@@ -109,6 +115,10 @@ export interface Project {
   publicKey: string;
   createdAt: string | null;
   updatedAt: string | null;
+  /** @deprecated Not returned by API v1 (always `undefined`). Use `orderKey`. */
+  childOrder?: number;
+  /** @deprecated Not returned by API v1 (always `undefined`). Use `defaultOrderKey`. */
+  defaultOrder?: number;
   // Workspace-only fields (absent on personal projects)
   workspaceId?: string;
   folderId?: string | null;
@@ -164,6 +174,8 @@ export interface Section {
   isCollapsed: boolean;
   isArchived: boolean;
   isDeleted: boolean;
+  /** @deprecated Not returned by API v1 (always `undefined`). Use `orderKey`. */
+  sectionOrder?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -251,9 +263,13 @@ export interface CompletedTask {
 // Requests
 // ---------------------------------------------------------------------------
 
-export interface GetProjectsRequest extends PaginationRequest {}
+export interface GetProjectsRequest extends ListRequest {}
 
-export interface GetArchivedProjectsRequest extends PaginationRequest {}
+export interface GetProjectsPageRequest extends PaginationRequest {}
+
+export interface GetArchivedProjectsRequest extends ListRequest {}
+
+export interface GetArchivedProjectsPageRequest extends PaginationRequest {}
 
 export interface GetProjectColaboratorsRequest {
   projectId: string;
@@ -280,7 +296,7 @@ export interface UpdateProjectRequest {
   isCollapsed?: boolean;
 }
 
-export interface GetTasksRequest extends PaginationRequest {
+export interface GetTasksRequest extends ListRequest {
   projectId?: string;
   sectionId?: string;
   parentId?: string;
@@ -290,14 +306,20 @@ export interface GetTasksRequest extends PaginationRequest {
   ids?: string[];
 }
 
+export interface GetTasksPageRequest extends Omit<GetTasksRequest, 'limit'>, PaginationRequest {}
+
 /** @deprecated Use `GetTasksRequest`. */
 export type GetAllTasksRequest = GetTasksRequest;
 
-export interface GetSectionsRequest extends PaginationRequest {
+export interface GetSectionsRequest extends ListRequest {
   projectId?: string;
 }
 
-export interface GetLabelsRequest extends PaginationRequest {}
+export interface GetSectionsPageRequest extends Omit<GetSectionsRequest, 'limit'>, PaginationRequest {}
+
+export interface GetLabelsRequest extends ListRequest {}
+
+export interface GetLabelsPageRequest extends PaginationRequest {}
 
 export interface CreateSectionRequest {
   name: string;
@@ -343,7 +365,7 @@ export interface UpdateTaskRequest {
   durationUnit?: 'minute' | 'day';
 }
 
-export interface GetTasksByFilterRequest extends PaginationRequest {
+export interface GetTasksByFilterRequest extends ListRequest {
   /** Todoist filter query, 1–1024 chars, e.g. `"today | overdue"`. */
   query: string;
   /** IETF language tag the query is written in, if not English. */
@@ -356,7 +378,7 @@ export interface GetTasksByFilterRequest extends PaginationRequest {
   parentId?: string;
 }
 
-export type GetAllTasksByFilterRequest = Omit<GetTasksByFilterRequest, 'cursor' | 'limit'>;
+export interface GetTasksByFilterPageRequest extends Omit<GetTasksByFilterRequest, 'limit'>, PaginationRequest {}
 
 export interface QuickAddTaskRequest {
   text: string;

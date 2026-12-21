@@ -30,23 +30,38 @@ describe('Todoist Sections', () => {
     jest.restoreAllMocks();
   });
 
-  describe('getSections', () => {
+  describe('getSectionsPage', () => {
     it('sends snake_case params and returns a mapped page', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [rawSection()], next_cursor: 'n.c' }));
-      const page = await todoist.sections.getSections({ projectId: 'p1', cursor: 'a.b', limit: 20 });
+      const page = await todoist.sections.getSectionsPage({ projectId: 'p1', cursor: 'a.b', limit: 20 });
       const url = calledUrl(mockFetch);
       expect(url.pathname).toBe('/api/v1/sections');
       expect(Object.fromEntries(url.searchParams)).toEqual({ project_id: 'p1', cursor: 'a.b', limit: '20' });
       expect(page).toEqual({ results: [expectedSection], nextCursor: 'n.c' });
     });
+  });
 
-    it('maps the same fields as getSectionById (no legacy order/createdAt)', async () => {
+  describe('getSections', () => {
+    it('keeps returning Section[] and walks every page keeping projectId', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '1' })], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '2' })], next_cursor: 'c3.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '3' })], next_cursor: null }));
+      const sections = await todoist.sections.getSections({ projectId: 'p1' });
+      expect(sections.map((s) => s.id)).toEqual(['1', '2', '3']);
+      expect(Object.fromEntries(calledUrl(mockFetch, 2).searchParams)).toEqual({
+        project_id: 'p1',
+        cursor: 'c3.x',
+        limit: '200',
+      });
+    });
+
+    it('maps the same fields as getSectionById', async () => {
       mockFetch.mockResolvedValue(okResponse({ results: [rawSection()], next_cursor: null }));
-      const page = await todoist.sections.getSections();
-      expect(page.results[0]).not.toHaveProperty('order');
-      expect(page.results[0]).not.toHaveProperty('createdAt');
-      expect(page.results[0]).not.toHaveProperty('sectionOrder');
-      expect(mockFetch.mock.calls[0][0]).toBe(`${API}sections`);
+      const sections = await todoist.sections.getSections();
+      expect(sections).toEqual([expectedSection]);
+      expect(sections[0]).not.toHaveProperty('order');
+      expect(sections[0]).not.toHaveProperty('createdAt');
     });
 
     it('maps non-null optional fields', async () => {
@@ -63,29 +78,21 @@ describe('Todoist Sections', () => {
           next_cursor: null,
         }),
       );
-      const { results } = await todoist.sections.getSections();
-      expect(results[0]).toMatchObject({
+      const [section] = await todoist.sections.getSections();
+      expect(section).toMatchObject({
         description: 'Weekly shop',
         updatedAt: '2025-01-11T00:00:00Z',
         archivedAt: '2025-01-12T00:00:00Z',
         isArchived: true,
       });
     });
-  });
 
-  describe('getAllSections', () => {
-    it('walks every page keeping projectId', async () => {
-      mockFetch
-        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '1' })], next_cursor: 'c2.x' }))
-        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '2' })], next_cursor: 'c3.x' }))
-        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '3' })], next_cursor: null }));
-      const sections = await todoist.sections.getAllSections({ projectId: 'p1' });
-      expect(sections.map((s) => s.id)).toEqual(['1', '2', '3']);
-      expect(Object.fromEntries(calledUrl(mockFetch, 2).searchParams)).toEqual({
-        project_id: 'p1',
-        cursor: 'c3.x',
-        limit: '200',
-      });
+    it('respects limit as a maximum', async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ results: [rawSection({ id: '1' }), rawSection({ id: '2' })], next_cursor: 'c.x' }),
+      );
+      await expect(todoist.sections.getSections({ limit: 1 })).resolves.toHaveLength(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
     });
   });
 

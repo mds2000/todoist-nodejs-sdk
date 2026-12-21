@@ -1,18 +1,23 @@
 import { mapLabel, mapPage, mapProject, mapSection, mapTask } from './mappers';
-import { collectAllPages, MAX_PAGE_LIMIT } from './pagination';
+import { collectAllPages } from './pagination';
 import {
   CompletedTask,
   CreateProjectRequest,
   CreateSectionRequest,
   CreateTaskRequest,
-  GetAllTasksByFilterRequest,
+  GetArchivedProjectsPageRequest,
   GetArchivedProjectsRequest,
   GetCompletedTasksRequest,
+  GetLabelsPageRequest,
   GetLabelsRequest,
   GetProjectColaboratorsRequest,
+  GetProjectsPageRequest,
   GetProjectsRequest,
+  GetSectionsPageRequest,
   GetSectionsRequest,
+  GetTasksByFilterPageRequest,
   GetTasksByFilterRequest,
+  GetTasksPageRequest,
   GetTasksRequest,
   Label,
   Method,
@@ -45,17 +50,23 @@ export type {
   Deadline,
   Due,
   Duration,
-  GetAllTasksByFilterRequest,
   GetAllTasksRequest,
+  GetArchivedProjectsPageRequest,
   GetArchivedProjectsRequest,
   GetCompletedTasksRequest,
+  GetLabelsPageRequest,
   GetLabelsRequest,
   GetProjectColaboratorsRequest,
+  GetProjectsPageRequest,
   GetProjectsRequest,
+  GetSectionsPageRequest,
   GetSectionsRequest,
+  GetTasksByFilterPageRequest,
   GetTasksByFilterRequest,
+  GetTasksPageRequest,
   GetTasksRequest,
   Label,
+  ListRequest,
   MoveTaskRequest,
   Paginated,
   PaginationRequest,
@@ -105,6 +116,15 @@ export class Todoist {
       return JSON.parse(JSON.stringify(value), (_key, v) => (typeof v === 'string' ? this.redact(v) : v));
     } catch {
       return undefined;
+    }
+  }
+
+  private validateFilterQuery(request: { query?: string } | undefined, method: string): void {
+    if (!request?.query) {
+      throw new TodoistError(`query is required to ${method}`);
+    }
+    if (request.query.length > 1024) {
+      throw new TodoistError('query must be at most 1024 characters');
     }
   }
 
@@ -181,7 +201,11 @@ export class Todoist {
       });
       return mapProject(response);
     },
-    getProjects: async (request: GetProjectsRequest = {}): Promise<Paginated<Project>> => {
+    /** Returns every project (all pages), or at most `limit` projects. */
+    getProjects: async (request: GetProjectsRequest = {}): Promise<Project[]> =>
+      collectAllPages((cursor, limit) => this.projects.getProjectsPage({ cursor, limit }), request.limit),
+    /** Returns one page of projects. Pass `nextCursor` back as `cursor` to get the next one. */
+    getProjectsPage: async (request: GetProjectsPageRequest = {}): Promise<Paginated<Project>> => {
       const response = await this.callTodoistApi({
         resource: resources.projects,
         method: Method.Get,
@@ -189,9 +213,11 @@ export class Todoist {
       });
       return mapPage(response, mapProject);
     },
-    getAllProjects: async (): Promise<Project[]> =>
-      collectAllPages((cursor) => this.projects.getProjects({ cursor, limit: MAX_PAGE_LIMIT })),
-    getArchivedProjects: async (request: GetArchivedProjectsRequest = {}): Promise<Paginated<Project>> => {
+    /** Returns every archived project (all pages), or at most `limit` projects. */
+    getArchivedProjects: async (request: GetArchivedProjectsRequest = {}): Promise<Project[]> =>
+      collectAllPages((cursor, limit) => this.projects.getArchivedProjectsPage({ cursor, limit }), request.limit),
+    /** Returns one page of archived projects. */
+    getArchivedProjectsPage: async (request: GetArchivedProjectsPageRequest = {}): Promise<Paginated<Project>> => {
       const response = await this.callTodoistApi({
         resource: `${resources.projects}/archived`,
         method: Method.Get,
@@ -199,8 +225,6 @@ export class Todoist {
       });
       return mapPage(response, mapProject);
     },
-    getAllArchivedProjects: async (): Promise<Project[]> =>
-      collectAllPages((cursor) => this.projects.getArchivedProjects({ cursor, limit: MAX_PAGE_LIMIT })),
     getProjectColaborators: async (request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]> => {
       if (!request.projectId) {
         throw new TodoistError('projectId is required to getProjectColaborators');
@@ -266,7 +290,11 @@ export class Todoist {
   };
 
   public readonly sections = {
-    getSections: async (request: GetSectionsRequest = {}): Promise<Paginated<Section>> => {
+    /** Returns every section (all pages), or at most `limit` sections. */
+    getSections: async ({ limit: maxResults, ...filters }: GetSectionsRequest = {}): Promise<Section[]> =>
+      collectAllPages((cursor, limit) => this.sections.getSectionsPage({ ...filters, cursor, limit }), maxResults),
+    /** Returns one page of sections. */
+    getSectionsPage: async (request: GetSectionsPageRequest = {}): Promise<Paginated<Section>> => {
       const response = await this.callTodoistApi({
         resource: resources.sections,
         method: Method.Get,
@@ -274,8 +302,6 @@ export class Todoist {
       });
       return mapPage(response, mapSection);
     },
-    getAllSections: async (request: Omit<GetSectionsRequest, 'cursor' | 'limit'> = {}): Promise<Section[]> =>
-      collectAllPages((cursor) => this.sections.getSections({ ...request, cursor, limit: MAX_PAGE_LIMIT })),
     createSection: async (request: CreateSectionRequest): Promise<Section> => {
       if (!request.name) {
         throw new TodoistError('name is required to createSection');
@@ -336,7 +362,11 @@ export class Todoist {
   };
 
   public readonly labels = {
-    getLabels: async (request: GetLabelsRequest = {}): Promise<Paginated<Label>> => {
+    /** Returns every personal label (all pages), or at most `limit` labels. */
+    getLabels: async (request: GetLabelsRequest = {}): Promise<Label[]> =>
+      collectAllPages((cursor, limit) => this.labels.getLabelsPage({ cursor, limit }), request.limit),
+    /** Returns one page of personal labels. */
+    getLabelsPage: async (request: GetLabelsPageRequest = {}): Promise<Paginated<Label>> => {
       const response = await this.callTodoistApi({
         resource: resources.labels,
         method: Method.Get,
@@ -344,12 +374,14 @@ export class Todoist {
       });
       return mapPage(response, mapLabel);
     },
-    getAllLabels: async (): Promise<Label[]> =>
-      collectAllPages((cursor) => this.labels.getLabels({ cursor, limit: MAX_PAGE_LIMIT })),
   };
 
   public readonly tasks = {
-    getTasks: async (request: GetTasksRequest = {}): Promise<Paginated<Task>> => {
+    /** Returns every matching task (all pages), or at most `limit` tasks. */
+    getTasks: async ({ limit: maxResults, ...filters }: GetTasksRequest = {}): Promise<Task[]> =>
+      collectAllPages((cursor, limit) => this.tasks.getTasksPage({ ...filters, cursor, limit }), maxResults),
+    /** Returns one page of tasks. */
+    getTasksPage: async (request: GetTasksPageRequest = {}): Promise<Paginated<Task>> => {
       const response = await this.callTodoistApi({
         resource: resources.tasks,
         method: Method.Get,
@@ -365,8 +397,6 @@ export class Todoist {
       });
       return mapPage(response, mapTask);
     },
-    getAllTasks: async (request: Omit<GetTasksRequest, 'cursor' | 'limit'> = {}): Promise<Task[]> =>
-      collectAllPages((cursor) => this.tasks.getTasks({ ...request, cursor, limit: MAX_PAGE_LIMIT })),
     createTask: async (request: CreateTaskRequest): Promise<Task> => {
       if (!request.content) {
         throw new TodoistError('content is required to createTask');
@@ -439,13 +469,18 @@ export class Todoist {
         note: item.note,
       }));
     },
-    getTasksByFilter: async (request: GetTasksByFilterRequest): Promise<Paginated<Task>> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to getTasksByFilter');
-      }
-      if (request.query.length > 1024) {
-        throw new TodoistError('query must be at most 1024 characters');
-      }
+    /** Returns every task matching a filter query (all pages), or at most `limit` tasks. */
+    getTasksByFilter: async (request: GetTasksByFilterRequest): Promise<Task[]> => {
+      this.validateFilterQuery(request, 'getTasksByFilter');
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages(
+        (cursor, limit) => this.tasks.getTasksByFilterPage({ ...filters, cursor, limit }),
+        maxResults,
+      );
+    },
+    /** Returns one page of tasks matching a filter query. */
+    getTasksByFilterPage: async (request: GetTasksByFilterPageRequest): Promise<Paginated<Task>> => {
+      this.validateFilterQuery(request, 'getTasksByFilterPage');
 
       const response = await this.callTodoistApi({
         resource: `${resources.tasks}/filter`,
@@ -461,12 +496,6 @@ export class Todoist {
         },
       });
       return mapPage(response, mapTask);
-    },
-    getAllTasksByFilter: async (request: GetAllTasksByFilterRequest): Promise<Task[]> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to getAllTasksByFilter');
-      }
-      return collectAllPages((cursor) => this.tasks.getTasksByFilter({ ...request, cursor, limit: MAX_PAGE_LIMIT }));
     },
     quickAddTask: async (request: QuickAddTaskRequest): Promise<Task> => {
       if (!request.text) {
