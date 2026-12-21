@@ -135,6 +135,47 @@ export const createProjectsResource = (http: HttpClient) => {
       });
       return mapProject(response);
     },
+    /**
+     * Archives a project and returns it. A personal project is archived only for you and stays visible to its other
+     * collaborators; a workspace project is archived for every workspace user.
+     */
+    archiveProject: async (projectId: string): Promise<Project> => {
+      if (!projectId) {
+        throw new TodoistError('projectId is required to archiveProject');
+      }
+
+      const response = await http.callTodoistApi<RawProject>({
+        resource: `${resources.projects}/${projectId}/archive`,
+        method: Method.Post,
+      });
+      return mapProject(response);
+    },
+    /**
+     * Makes an archived project active again and returns it. A personal project is restored only for you; a workspace
+     * project, for all its applicable workspace users.
+     */
+    unarchiveProject: async (projectId: string): Promise<Project> => {
+      if (!projectId) {
+        throw new TodoistError('projectId is required to unarchiveProject');
+      }
+
+      const response = await http.callTodoistApi<RawProject>({
+        resource: `${resources.projects}/${projectId}/unarchive`,
+        method: Method.Post,
+      });
+      return mapProject(response);
+    },
+    /** Deletes a project and all of its sections and tasks. To only remove it from view, use `archiveProject`. */
+    deleteProject: async (projectId: string): Promise<void> => {
+      if (!projectId) {
+        throw new TodoistError('projectId is required to deleteProject');
+      }
+
+      await http.callTodoistApi({
+        resource: `${resources.projects}/${projectId}`,
+        method: Method.Delete,
+      });
+    },
   };
   return projects;
 };

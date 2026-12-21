@@ -83,6 +83,25 @@ const labels = await todoist.labels.getLabels();
 
 // Or one page at a time
 const { results, nextCursor } = await todoist.labels.getLabelsPage({ limit: 50 });
+
+// Get a specific label
+const label = await todoist.labels.getLabelById('label-id');
+
+// Create a label
+const newLabel = await todoist.labels.createLabel({
+  name: 'errands',
+  color: 'berry_red',
+  isFavorite: true,
+});
+
+// Update a label (only the fields you pass change)
+const updatedLabel = await todoist.labels.updateLabel({
+  labelId: 'label-id',
+  isFavorite: false,
+});
+
+// Delete a label (also removes it from every task)
+await todoist.labels.deleteLabel('label-id');
 ```
 
 ### Project Management
@@ -109,6 +128,13 @@ const updatedProject = await todoist.projects.updateProject({
   description: 'Updated description',
   isFavorite: false,
 });
+
+// Archive a project, and make it active again
+const archivedProject = await todoist.projects.archiveProject('project-id');
+const activeProject = await todoist.projects.unarchiveProject('project-id');
+
+// Delete a project and all of its sections and tasks
+await todoist.projects.deleteProject('project-id');
 
 // Get project collaborators
 const collaborators = await todoist.projects.getProjectColaborators({
@@ -263,6 +289,9 @@ new Todoist({ apiKey: string });
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
+- `archiveProject(projectId: string): Promise<Project>`
+- `unarchiveProject(projectId: string): Promise<Project>`
+- `deleteProject(projectId: string): Promise<void>`
 
 ##### Sections
 
@@ -281,6 +310,10 @@ new Todoist({ apiKey: string });
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `getLabelById(labelId: string): Promise<Label>`
+- `createLabel(request: CreateLabelRequest): Promise<Label>`
+- `updateLabel(request: UpdateLabelRequest): Promise<Label>`
+- `deleteLabel(labelId: string): Promise<void>`
 
 ##### Tasks
 
