@@ -44,6 +44,10 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 - `getLabels({ limit? }?): Promise<Label[]>`
 - `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
+- `getLabelById(labelId): Promise<Label>`
+- `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
+- `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
+- `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
 
 ## tasks
 
