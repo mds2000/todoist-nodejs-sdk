@@ -4,11 +4,13 @@ import { createLabelsResource } from './resources/labels';
 import { createProjectsResource } from './resources/projects';
 import { createSectionsResource } from './resources/sections';
 import { createTasksResource } from './resources/tasks';
+import { createUserResource } from './resources/user';
 import type { TodoistArgs } from './types';
 
 export * from './types';
 
 export class Todoist {
+  public readonly user: ReturnType<typeof createUserResource>;
   public readonly projects: ReturnType<typeof createProjectsResource>;
   public readonly sections: ReturnType<typeof createSectionsResource>;
   public readonly labels: ReturnType<typeof createLabelsResource>;
@@ -17,6 +19,7 @@ export class Todoist {
 
   constructor(args: TodoistArgs) {
     const http = new HttpClient(args);
+    this.user = createUserResource(http);
     this.projects = createProjectsResource(http);
     this.sections = createSectionsResource(http);
     this.labels = createLabelsResource(http);

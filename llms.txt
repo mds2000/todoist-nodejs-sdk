@@ -16,6 +16,10 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - Nullable fields are `null`, not `undefined`.
 - Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
 
+## user
+
+- `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+
 ## projects
 
 - `getProjects({ limit? }?): Promise<Project[]>`
@@ -27,20 +31,31 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
 - `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
+- `archiveProject(projectId): Promise<Project>` (a personal project is archived only for the caller; a workspace project, for every workspace user)
+- `unarchiveProject(projectId): Promise<Project>`
+- `deleteProject(projectId): Promise<void>` (also deletes its sections and tasks)
 
 ## sections
 
 - `getSections({ projectId?, limit? }?): Promise<Section[]>`
 - `getSectionsPage({ projectId?, cursor?, limit? }?): Promise<Paginated<Section>>`
+- `getArchivedSections({ projectId, limit? }): Promise<Section[]>` (most recently archived first)
+- `getArchivedSectionsPage({ projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getSectionById(sectionId): Promise<Section>`
 - `createSection({ name, projectId, order? }): Promise<Section>`
 - `updateSection({ sectionId, name }): Promise<Section>`
+- `archiveSection(sectionId): Promise<Section>`
+- `unarchiveSection(sectionId): Promise<Section>`
 - `deleteSection(sectionId): Promise<void>` (also deletes its tasks)
 
 ## labels
 
 - `getLabels({ limit? }?): Promise<Label[]>`
 - `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
+- `getLabelById(labelId): Promise<Label>`
+- `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
+- `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
+- `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
 
 ## comments
 

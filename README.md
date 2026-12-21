@@ -52,6 +52,16 @@ for (const task of today) {
 }
 ```
 
+### Authenticated user
+
+```typescript
+// Check a token and get your own user ID
+const user = await todoist.user.getUser();
+console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
+```
+
+`getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
@@ -83,6 +93,25 @@ const labels = await todoist.labels.getLabels();
 
 // Or one page at a time
 const { results, nextCursor } = await todoist.labels.getLabelsPage({ limit: 50 });
+
+// Get a specific label
+const label = await todoist.labels.getLabelById('label-id');
+
+// Create a label
+const newLabel = await todoist.labels.createLabel({
+  name: 'errands',
+  color: 'berry_red',
+  isFavorite: true,
+});
+
+// Update a label (only the fields you pass change)
+const updatedLabel = await todoist.labels.updateLabel({
+  labelId: 'label-id',
+  isFavorite: false,
+});
+
+// Delete a label (also removes it from every task)
+await todoist.labels.deleteLabel('label-id');
 ```
 
 ### Comments
@@ -133,6 +162,13 @@ const updatedProject = await todoist.projects.updateProject({
   isFavorite: false,
 });
 
+// Archive a project, and make it active again
+const archivedProject = await todoist.projects.archiveProject('project-id');
+const activeProject = await todoist.projects.unarchiveProject('project-id');
+
+// Delete a project and all of its sections and tasks
+await todoist.projects.deleteProject('project-id');
+
 // Get project collaborators
 const collaborators = await todoist.projects.getProjectColaborators({
   projectId: 'project-id',
@@ -140,6 +176,22 @@ const collaborators = await todoist.projects.getProjectColaborators({
 
 // Get project permissions
 const permissions = await todoist.projects.getProjectPermissions();
+```
+
+### Sections
+
+```typescript
+// Get every active section in a project
+const sections = await todoist.sections.getSections({ projectId: 'project-id' });
+
+// Archive a section
+const archivedSection = await todoist.sections.archiveSection('section-id');
+
+// Get every archived section in a project, most recently archived first
+const archivedSections = await todoist.sections.getArchivedSections({ projectId: 'project-id' });
+
+// Make an archived section active again
+const activeSection = await todoist.sections.unarchiveSection('section-id');
 ```
 
 ### Task Management
@@ -259,6 +311,10 @@ new Todoist({ apiKey: string });
 
 #### Methods
 
+##### User
+
+- `getUser(): Promise<User>`
+
 ##### Projects
 
 - `getProjects(request?: { limit? }): Promise<Project[]>`
@@ -270,20 +326,31 @@ new Todoist({ apiKey: string });
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
+- `archiveProject(projectId: string): Promise<Project>`
+- `unarchiveProject(projectId: string): Promise<Project>`
+- `deleteProject(projectId: string): Promise<void>`
 
 ##### Sections
 
 - `getSections(request?: { projectId?, limit? }): Promise<Section[]>`
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
+- `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
+- `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
+- `archiveSection(sectionId: string): Promise<Section>`
+- `unarchiveSection(sectionId: string): Promise<Section>`
 - `deleteSection(sectionId: string): Promise<void>`
 
 ##### Labels
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `getLabelById(labelId: string): Promise<Label>`
+- `createLabel(request: CreateLabelRequest): Promise<Label>`
+- `updateLabel(request: UpdateLabelRequest): Promise<Label>`
+- `deleteLabel(labelId: string): Promise<void>`
 
 ##### Comments
 
@@ -327,6 +394,7 @@ import {
   type Section,
   type Label,
   type Comment,
+  type User,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,

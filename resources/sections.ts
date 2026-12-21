@@ -2,10 +2,12 @@ import { HttpClient, Method, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapSection } from '../mappers/sections';
 import { collectAllPages } from '../pagination';
-import type { RawPage, RawSection } from '../raw';
+import type { RawArchivedSectionsPage, RawPage, RawSection } from '../raw';
 import {
   TodoistError,
   type CreateSectionRequest,
+  type GetArchivedSectionsPageRequest,
+  type GetArchivedSectionsRequest,
   type GetSectionsPageRequest,
   type GetSectionsRequest,
   type Paginated,
@@ -26,6 +28,35 @@ export const createSectionsResource = (http: HttpClient) => {
         query: { project_id: request.projectId, cursor: request.cursor, limit: request.limit },
       });
       return mapPage(response, mapSection);
+    },
+    /**
+     * Returns every archived section of a project (all pages), or at most `limit` sections, most recently archived
+     * first. Throws `TodoistError` with `status` 403 when you cannot view the completed tasks of the project.
+     */
+    getArchivedSections: async (request: GetArchivedSectionsRequest): Promise<Section[]> => {
+      if (!request?.projectId) {
+        throw new TodoistError('projectId is required to getArchivedSections');
+      }
+
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages(
+        (cursor, limit) => sections.getArchivedSectionsPage({ ...filters, cursor, limit }),
+        maxResults,
+      );
+    },
+    /** Returns one page of the archived sections of a project, most recently archived first. */
+    getArchivedSectionsPage: async (request: GetArchivedSectionsPageRequest): Promise<Paginated<Section>> => {
+      if (!request?.projectId) {
+        throw new TodoistError('projectId is required to getArchivedSectionsPage');
+      }
+
+      const response = await http.callTodoistApi<RawArchivedSectionsPage>({
+        resource: `${resources.sections}/archived`,
+        method: Method.Get,
+        query: { project_id: request.projectId, cursor: request.cursor, limit: request.limit },
+      });
+      // `has_more` is not needed: the API omits `next_cursor` when there is no next page.
+      return mapPage({ results: response.sections ?? [], next_cursor: response.next_cursor ?? null }, mapSection);
     },
     /** Creates a section in a project and returns it. */
     createSection: async (request: CreateSectionRequest): Promise<Section> => {
@@ -74,6 +105,30 @@ export const createSectionsResource = (http: HttpClient) => {
         body: {
           name: request.name,
         },
+      });
+      return mapSection(response);
+    },
+    /** Archives a section and returns it. `getSections` only returns active sections: use `getArchivedSections`. */
+    archiveSection: async (sectionId: string): Promise<Section> => {
+      if (!sectionId) {
+        throw new TodoistError('sectionId is required to archiveSection');
+      }
+
+      const response = await http.callTodoistApi<RawSection>({
+        resource: `${resources.sections}/${sectionId}/archive`,
+        method: Method.Post,
+      });
+      return mapSection(response);
+    },
+    /** Makes an archived section active again and returns it. */
+    unarchiveSection: async (sectionId: string): Promise<Section> => {
+      if (!sectionId) {
+        throw new TodoistError('sectionId is required to unarchiveSection');
+      }
+
+      const response = await http.callTodoistApi<RawSection>({
+        resource: `${resources.sections}/${sectionId}/unarchive`,
+        method: Method.Post,
       });
       return mapSection(response);
     },

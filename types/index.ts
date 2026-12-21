@@ -5,3 +5,4 @@ export * from './labels';
 export * from './projects';
 export * from './sections';
 export * from './tasks';
+export * from './user';

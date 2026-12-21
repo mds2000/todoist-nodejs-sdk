@@ -23,6 +23,12 @@ export interface GetSectionsRequest extends ListRequest {
 
 export interface GetSectionsPageRequest extends Omit<GetSectionsRequest, 'limit'>, PaginationRequest {}
 
+export interface GetArchivedSectionsRequest extends ListRequest {
+  projectId: string;
+}
+
+export interface GetArchivedSectionsPageRequest extends Omit<GetArchivedSectionsRequest, 'limit'>, PaginationRequest {}
+
 export interface CreateSectionRequest {
   name: string;
   projectId: string;
