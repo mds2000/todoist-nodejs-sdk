@@ -262,6 +262,12 @@ describe('Todoist Projects', () => {
       expect(project).toEqual({ ...expectedProject, isArchived: true });
     });
 
+    it('archiveProject returns isArchived: true although the API responds with the previous state', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject({ is_archived: false })));
+      const project = await todoist.projects.archiveProject('6Jf8VQXxpwv56VQ7');
+      expect(project).toEqual({ ...expectedProject, isArchived: true });
+    });
+
     it('archiveProject maps a workspace project', async () => {
       mockFetch.mockResolvedValue(okResponse(rawWorkspaceProject({ is_archived: true })));
       const project = await todoist.projects.archiveProject('wsProject1');
