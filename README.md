@@ -319,7 +319,15 @@ const todoist = new Todoist({
 });
 ```
 
+## Using this SDK with AI coding agents
+
+The npm package ships an [`llms.txt`](llms.txt) with the whole public API and its caveats in one short file. Point your agent to `node_modules/todoist-nodejs-sdk/llms.txt`.
+
+To let an assistant manage your tasks directly, use the official [Todoist MCP server](https://developer.todoist.com/api/v1/#tag/Todoist-MCP) instead.
+
 ## Contributing
+
+Conventions, repository layout and commands are in [AGENTS.md](AGENTS.md), for both people and coding agents. Pull requests target `develop`.
 
 We welcome contributions! Here's how you can help:
 
@@ -371,6 +379,12 @@ npm run build
 ```bash
 # Type-check
 npm run lint
+
+# Formatting
+npm run format:check
+
+# Compare the SDK with the live Todoist OpenAPI spec
+npm run api:drift
 
 # Unit tests
 npm test
