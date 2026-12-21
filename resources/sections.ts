@@ -42,7 +42,7 @@ export const createSectionsResource = (http: HttpClient) => {
         body: {
           name: request.name,
           project_id: request.projectId,
-          ...(request.order ? { order: request.order } : {}),
+          ...(request.order !== undefined ? { order: request.order } : {}),
         },
       });
       return mapSection(response);

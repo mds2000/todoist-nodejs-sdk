@@ -2,7 +2,7 @@ import { HttpClient, Method, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapProject } from '../mappers/projects';
 import { collectAllPages } from '../pagination';
-import type { RawPage, RawProject } from '../raw';
+import type { BodyKeys, RawPage, RawProject } from '../raw';
 import {
   TodoistError,
   type CreateProjectRequest,
@@ -95,10 +95,22 @@ export const createProjectsResource = (http: HttpClient) => {
     },
     /** Creates a project and returns it. */
     createProject: async (request: CreateProjectRequest): Promise<Project> => {
+      if (!request.name) {
+        throw new TodoistError('name is required to createProject');
+      }
+
       const response = await http.callTodoistApi<RawProject>({
         resource: resources.projects,
         method: Method.Post,
-        body: request,
+        // `undefined` fields are omitted when the body is serialized.
+        body: {
+          name: request.name,
+          description: request.description,
+          parent_id: request.parentId,
+          color: request.color,
+          is_favorite: request.isFavorite,
+          view_style: request.viewStyle,
+        } satisfies BodyKeys<'create_project_api_v1_projects_post'>,
       });
       return mapProject(response);
     },
@@ -111,14 +123,15 @@ export const createProjectsResource = (http: HttpClient) => {
       const response = await http.callTodoistApi<RawProject>({
         resource: `${resources.projects}/${request.projectId}`,
         method: Method.Post,
+        // `undefined` fields are omitted when the body is serialized.
         body: {
-          ...(request.name ? { name: request.name } : {}),
-          ...(request.description ? { description: request.description } : {}),
-          ...(request.color ? { color: request.color } : {}),
-          ...(request.isFavorite ? { is_favorite: request.isFavorite } : {}),
-          ...(request.viewStyle ? { view_style: request.viewStyle } : {}),
-          ...(request.isCollapsed ? { is_collapsed: request.isCollapsed } : {}),
-        },
+          name: request.name,
+          description: request.description,
+          color: request.color,
+          is_favorite: request.isFavorite,
+          view_style: request.viewStyle,
+          is_collapsed: request.isCollapsed,
+        } satisfies BodyKeys<'update_project_api_v1_projects__project_id__post'>,
       });
       return mapProject(response);
     },

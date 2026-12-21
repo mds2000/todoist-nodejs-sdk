@@ -1,12 +1,13 @@
 import { HttpClient, Method, resources } from '../http';
 import { mapPage } from '../mappers/common';
-import { mapTask } from '../mappers/tasks';
+import { mapCompletedTask, mapTask } from '../mappers/tasks';
 import { collectAllPages } from '../pagination';
-import type { RawPage, RawTask } from '../raw';
+import type { BodyKeys, RawCompletedTasksPage, RawPage, RawTask } from '../raw';
 import {
   TodoistError,
   type CompletedTask,
   type CreateTaskRequest,
+  type GetCompletedTasksPageRequest,
   type GetCompletedTasksRequest,
   type GetTasksByFilterPageRequest,
   type GetTasksByFilterRequest,
@@ -25,6 +26,14 @@ const validateFilterQuery = (request: { query?: string } | undefined, method: st
   }
   if (request.query.length > 1024) {
     throw new TodoistError('query must be at most 1024 characters');
+  }
+};
+
+const validateCompletedTasksRequest = (request: GetCompletedTasksRequest, method: string): void => {
+  for (const field of ['sortBy', 'since', 'until'] as const) {
+    if (!request[field]) {
+      throw new TodoistError(`${field} is required to ${method}`);
+    }
   }
 };
 
@@ -92,41 +101,36 @@ export const createTasksResource = (http: HttpClient) => {
       return mapTask(response);
     },
     /**
-     * Returns one page of completed tasks (50 by default). The API requires `since` and `until`, at most
-     * 3 months apart with `completionDate` and 6 weeks apart with `dueDate`.
+     * Returns every completed task in a period (all pages), or at most `limit` tasks. `since` and `until` are
+     * required, at most 3 months apart with `completionDate` and 6 weeks apart with `dueDate`.
      */
     getCompletedTasks: async (request: GetCompletedTasksRequest): Promise<CompletedTask[]> => {
-      if (!request.sortBy) {
-        throw new TodoistError('sortBy is required to getCompletedTasks');
-      }
+      validateCompletedTasksRequest(request, 'getCompletedTasks');
+      const { limit: maxResults, cursor: firstCursor, ...filters } = request;
+      return collectAllPages(
+        (cursor, limit) => tasks.getCompletedTasksPage({ ...filters, cursor: cursor ?? firstCursor, limit }),
+        maxResults,
+      );
+    },
+    /** Returns one page of completed tasks. Same rules for `since` and `until` as `getCompletedTasks`. */
+    getCompletedTasksPage: async (request: GetCompletedTasksPageRequest): Promise<Paginated<CompletedTask>> => {
+      validateCompletedTasksRequest(request, 'getCompletedTasksPage');
 
-      const endpoint =
-        request.sortBy === 'completionDate'
-          ? `${resources.tasks}/completed/by_completion_date`
-          : `${resources.tasks}/completed/by_due_date`;
-
-      const response = await http.callTodoistApi({
-        resource: endpoint,
+      const endpoint = request.sortBy === 'completionDate' ? 'by_completion_date' : 'by_due_date';
+      const response = await http.callTodoistApi<RawCompletedTasksPage>({
+        resource: `${resources.tasks}/completed/${endpoint}`,
         method: Method.Get,
         query: {
-          ...(request.projectId ? { project_id: request.projectId } : {}),
-          ...(request.sectionId ? { section_id: request.sectionId } : {}),
-          ...(request.limit ? { limit: request.limit } : {}),
-          ...(request.cursor ? { cursor: request.cursor } : {}),
-          ...(request.since ? { since: request.since } : {}),
-          ...(request.until ? { until: request.until } : {}),
+          since: request.since,
+          until: request.until,
+          project_id: request.projectId,
+          section_id: request.sectionId,
+          cursor: request.cursor,
+          limit: request.limit,
         },
       });
-      return response.items.map((item: any) => ({
-        id: item.id,
-        taskId: item.task_id,
-        content: item.content,
-        projectId: item.project_id,
-        sectionId: item.section_id,
-        completedAt: item.completed_at,
-        userId: item.user_id,
-        note: item.note,
-      }));
+      // This endpoint returns `items` instead of the usual `results`.
+      return mapPage({ results: response.items ?? [], next_cursor: response.next_cursor ?? null }, mapCompletedTask);
     },
     /** Returns every task matching a filter query (all pages), or at most `limit` tasks. */
     getTasksByFilter: async (request: GetTasksByFilterRequest): Promise<Task[]> => {
@@ -218,19 +222,20 @@ export const createTasksResource = (http: HttpClient) => {
       const response = await http.callTodoistApi<RawTask>({
         resource: `${resources.tasks}/${request.taskId}`,
         method: Method.Post,
+        // `undefined` fields are omitted when the body is serialized.
         body: {
-          ...(request.content ? { content: request.content } : {}),
-          ...(request.description ? { description: request.description } : {}),
-          ...(request.labels ? { labels: request.labels } : {}),
-          ...(request.priority !== undefined ? { priority: request.priority } : {}),
-          ...(request.dueString ? { due_string: request.dueString } : {}),
-          ...(request.dueDate ? { due_date: request.dueDate } : {}),
-          ...(request.dueDatetime ? { due_datetime: request.dueDatetime } : {}),
-          ...(request.dueLang ? { due_lang: request.dueLang } : {}),
-          ...(request.assigneeId ? { assignee_id: request.assigneeId } : {}),
-          ...(request.duration !== undefined ? { duration: request.duration } : {}),
-          ...(request.durationUnit ? { duration_unit: request.durationUnit } : {}),
-        },
+          content: request.content,
+          description: request.description,
+          labels: request.labels,
+          priority: request.priority,
+          due_string: request.dueString,
+          due_date: request.dueDate,
+          due_datetime: request.dueDatetime,
+          due_lang: request.dueLang,
+          assignee_id: request.assigneeId,
+          duration: request.duration,
+          duration_unit: request.durationUnit,
+        } satisfies BodyKeys<'update_task_api_v1_tasks__task_id__post'>,
       });
       return mapTask(response);
     },

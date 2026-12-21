@@ -1,4 +1,4 @@
-import type { Deadline, Due, Duration, Task } from '../types';
+import type { CompletedTask, Deadline, Due, Duration, Task } from '../types';
 import type { RawTask } from '../raw';
 import { nullable } from './common';
 
@@ -49,4 +49,16 @@ export const mapTask = (t: RawTask): Task => ({
   dayOrder: t.day_order,
   completedCount: t.completed_count ?? 0,
   postponedCount: t.postponed_count ?? 0,
+});
+
+export const mapCompletedTask = (t: RawTask): CompletedTask => ({
+  id: t.id,
+  taskId: t.id,
+  content: t.content,
+  projectId: t.project_id,
+  // Can be `null` at runtime. The public type does not say so, and widening it would break existing users.
+  sectionId: t.section_id as string | undefined,
+  // Always set on completed tasks.
+  completedAt: t.completed_at as string,
+  userId: t.user_id,
 });

@@ -25,7 +25,7 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectById(projectId): Promise<Project>`
 - `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way; returns the first page only)
 - `getProjectPermissions(): Promise<ProjectPermissions>`
-- `createProject({ name, description?, color?, ... }): Promise<Project>`
+- `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
 - `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
 
 ## sections
@@ -51,22 +51,17 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getTaskById(taskId): Promise<Task>`
 - `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, assigneeId?, duration?, durationUnit? }): Promise<Task>`
 - `quickAddTask({ text, note?, reminder?, autoReminder? }): Promise<Task>` (natural language: `"Call Ana tomorrow at 5pm #Work @phone p1"`)
-- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list)
+- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, and `duration` together with `durationUnit`)
 - `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>`
 - `closeTask(taskId): Promise<void>` (a recurring task moves to its next occurrence)
 - `reopenTask(taskId): Promise<void>`
 - `deleteTask(taskId): Promise<void>` (also deletes its subtasks)
-- `getCompletedTasks({ sortBy: 'completionDate' | 'dueDate', since, until, projectId?, sectionId?, limit?, cursor? }): Promise<CompletedTask[]>` (one page; the API requires `since` and `until`, although the type marks them optional; use `id`, not `taskId`)
+- `getCompletedTasks({ sortBy: 'completionDate' | 'dueDate', since, until, projectId?, sectionId?, limit?, cursor? }): Promise<CompletedTask[]>` (`since` and `until` are required at runtime, although the type marks them optional; at most 3 months apart by completion date and 6 weeks by due date)
+- `getCompletedTasksPage({ ...same filters, cursor?, limit? }): Promise<Paginated<CompletedTask>>`
 
 ## Errors
 
 Every failure throws `TodoistError`, with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.
-
-## Known limitations
-
-- `createProject` does not apply `parentId`, `isFavorite` or `viewStyle` yet: https://github.com/mds2000/todoist-nodejs-sdk/issues/34
-- `updateProject` and `updateTask` ignore some `false` and empty values: https://github.com/mds2000/todoist-nodejs-sdk/issues/35
-- `getCompletedTasks` returns `taskId` as `undefined` and does not expose the next cursor: https://github.com/mds2000/todoist-nodejs-sdk/issues/36
 
 ## Links
 

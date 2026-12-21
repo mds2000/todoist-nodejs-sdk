@@ -12,6 +12,12 @@ export type JsonBody<Id extends keyof operations> = operations[Id] extends { req
   ? JsonContent<Body>
   : never;
 
+/**
+ * Use with `satisfies` on a request body: rejects keys the operation does not accept, such as camelCase ones.
+ * Checks names only, because some public types are wider than the API ones.
+ */
+export type BodyKeys<Id extends keyof operations> = Partial<Record<keyof JsonBody<Id>, unknown>>;
+
 type Schemas = components['schemas'];
 
 export type RawTask = Schemas['ItemSyncView'];
@@ -24,3 +30,7 @@ export interface RawPage<T> {
   results: T[];
   next_cursor: string | null;
 }
+
+/** Completed tasks use `items` instead of `results`. Both endpoints (by completion and by due date) share it. */
+export type RawCompletedTasksPage =
+  JsonResponse<'tasks_completed_by_completion_date_api_v1_tasks_completed_by_completion_date_get'>;

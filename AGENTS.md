@@ -31,7 +31,8 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 ## Conventions
 
 - Public API in camelCase, wire format in snake_case. Never pass a request object straight through as the body.
-- Omit only `undefined` from requests. `false`, `0`, `''` and `null` can be valid values, so do not filter by truthiness. Some existing methods still do: #34 and #35.
+- Omit only `undefined` from requests. `false`, `0`, `''` and `null` can be valid values, so do not filter by truthiness. Undefined fields disappear when the body is serialized, so list them directly.
+- Add `satisfies BodyKeys<'operation_id'>` (from `raw.ts`) to request bodies: `tsc` then rejects keys the API does not accept.
 - A paginated list has two methods: `getX` returns every page as an array (`limit` caps the total) and `getXPage` returns `{ results, nextCursor }`.
 - Validate required arguments before the request and throw `TodoistError`: `<arg> is required to <method>`.
 - Type responses: `http.callTodoistApi<RawTask>(...)`, or `JsonResponse<'operation_id'>` from `raw.ts`. Avoid `any`.

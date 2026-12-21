@@ -193,6 +193,49 @@ describe('Todoist Projects', () => {
       expect(project.name).toBe('Renamed');
     });
 
+    it('createProject sends every field in snake_case, including false', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      await todoist.projects.createProject({
+        name: 'New',
+        description: '',
+        parentId: 'p1',
+        color: 'blue',
+        isFavorite: false,
+        viewStyle: 'board',
+      });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        name: 'New',
+        description: '',
+        parent_id: 'p1',
+        color: 'blue',
+        is_favorite: false,
+        view_style: 'board',
+      });
+    });
+
+    it('createProject omits undefined fields and requires name', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      await todoist.projects.createProject({ name: 'New', parentId: undefined });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'New' });
+      await expect(todoist.projects.createProject({ name: '' })).rejects.toThrow('name is required to createProject');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('updateProject sends false and empty values', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      await todoist.projects.updateProject({
+        projectId: '123',
+        description: '',
+        isFavorite: false,
+        isCollapsed: false,
+      });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        description: '',
+        is_favorite: false,
+        is_collapsed: false,
+      });
+    });
+
     it('updateProject requires projectId', async () => {
       await expect(todoist.projects.updateProject({ projectId: '' })).rejects.toThrow(
         'projectId is required to updateProject',
