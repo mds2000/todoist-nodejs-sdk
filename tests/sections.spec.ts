@@ -1,5 +1,13 @@
 import { Section, Todoist } from '../index';
-import { API, calledUrl, errorResponse, noContentResponse, okResponse, rawSection } from './helpers';
+import {
+  API,
+  calledUrl,
+  errorResponse,
+  noContentResponse,
+  okResponse,
+  rawArchivedSectionsPage,
+  rawSection,
+} from './helpers';
 
 const expectedSection: Section = {
   id: '3Ty8VQXxpwv28PK3',
@@ -137,6 +145,107 @@ describe('Todoist Sections', () => {
         'name is required to updateSection',
       );
       await expect(todoist.sections.deleteSection('')).rejects.toThrow('sectionId is required to deleteSection');
+    });
+  });
+
+  describe('archiveSection / unarchiveSection', () => {
+    it('archiveSection posts without a body and returns the mapped section', async () => {
+      const archived = { archived_at: '2025-01-17T10:30:00Z', is_archived: true };
+      mockFetch.mockResolvedValue(okResponse(rawSection(archived)));
+      const section = await todoist.sections.archiveSection('s1');
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}sections/s1/archive`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(section).toEqual({ ...expectedSection, archivedAt: '2025-01-17T10:30:00Z', isArchived: true });
+    });
+
+    it('unarchiveSection posts without a body and returns the mapped section', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawSection()));
+      const section = await todoist.sections.unarchiveSection('s1');
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}sections/s1/unarchive`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(section).toEqual(expectedSection);
+    });
+
+    it('validates sectionId', async () => {
+      await expect(todoist.sections.archiveSection('')).rejects.toThrow('sectionId is required to archiveSection');
+      await expect(todoist.sections.unarchiveSection('')).rejects.toThrow('sectionId is required to unarchiveSection');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getArchivedSectionsPage', () => {
+    it('sends snake_case params and adapts the response to a page', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawArchivedSectionsPage([rawSection()], 'n.c')));
+      const page = await todoist.sections.getArchivedSectionsPage({ projectId: 'p1', cursor: 'a.b', limit: 20 });
+      const url = calledUrl(mockFetch);
+      expect(url.pathname).toBe('/api/v1/sections/archived');
+      expect(mockFetch.mock.calls[0][1].method).toBe('GET');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ project_id: 'p1', cursor: 'a.b', limit: '20' });
+      expect(page).toEqual({ results: [expectedSection], nextCursor: 'n.c' });
+    });
+
+    it('returns a null nextCursor on the last page, where the API omits it', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawArchivedSectionsPage([])));
+      await expect(todoist.sections.getArchivedSectionsPage({ projectId: 'p1' })).resolves.toEqual({
+        results: [],
+        nextCursor: null,
+      });
+    });
+  });
+
+  describe('getArchivedSections', () => {
+    it('walks every page keeping projectId and stops when next_cursor is omitted', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse(rawArchivedSectionsPage([rawSection({ id: '1' })], 'c2.x')))
+        .mockResolvedValueOnce(okResponse(rawArchivedSectionsPage([rawSection({ id: '2' })], 'c3.x')))
+        .mockResolvedValueOnce(okResponse(rawArchivedSectionsPage([rawSection({ id: '3' })])));
+      const sections = await todoist.sections.getArchivedSections({ projectId: 'p1' });
+      expect(sections.map((s) => s.id)).toEqual(['1', '2', '3']);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(Object.fromEntries(calledUrl(mockFetch).searchParams)).toEqual({ project_id: 'p1', limit: '200' });
+      expect(Object.fromEntries(calledUrl(mockFetch, 2).searchParams)).toEqual({
+        project_id: 'p1',
+        cursor: 'c3.x',
+        limit: '200',
+      });
+    });
+
+    it('respects limit as a maximum', async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse(rawArchivedSectionsPage([rawSection({ id: '1' }), rawSection({ id: '2' })], 'c.x')),
+      );
+      await expect(todoist.sections.getArchivedSections({ projectId: 'p1', limit: 1 })).resolves.toHaveLength(1);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
+    });
+
+    it('fails instead of looping when the cursor repeats', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawArchivedSectionsPage([rawSection()], 'same.x')));
+      await expect(todoist.sections.getArchivedSections({ projectId: 'p1' })).rejects.toThrow('cursor repeated');
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('validates projectId and limit', async () => {
+      await expect(todoist.sections.getArchivedSections({ projectId: '' })).rejects.toThrow(
+        /^projectId is required to getArchivedSections$/,
+      );
+      await expect(todoist.sections.getArchivedSectionsPage({ projectId: '' })).rejects.toThrow(
+        'projectId is required to getArchivedSectionsPage',
+      );
+      await expect(todoist.sections.getArchivedSections({ projectId: 'p1', limit: 0 })).rejects.toThrow(
+        'limit must be a positive integer',
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status when the project is not accessible', async () => {
+      mockFetch.mockResolvedValue(errorResponse(403, { error: 'Forbidden', error_tag: 'FORBIDDEN' }));
+      await expect(todoist.sections.getArchivedSections({ projectId: 'p1' })).rejects.toMatchObject({
+        status: 403,
+        errorTag: 'FORBIDDEN',
+      });
     });
   });
 

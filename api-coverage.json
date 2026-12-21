@@ -12,6 +12,7 @@
     "GET projects/{project_id}": "projects.getProjectById",
     "GET projects/{project_id}/collaborators": "projects.getProjectColaborators",
     "GET sections": "sections.getSections",
+    "GET sections/archived": "sections.getArchivedSections",
     "GET sections/{section_id}": "sections.getSectionById",
     "GET tasks": "tasks.getTasks",
     "GET tasks/completed/by_completion_date": "tasks.getCompletedTasks",
@@ -26,6 +27,8 @@
     "POST projects/{project_id}/unarchive": "projects.unarchiveProject",
     "POST sections": "sections.createSection",
     "POST sections/{section_id}": "sections.updateSection",
+    "POST sections/{section_id}/archive": "sections.archiveSection",
+    "POST sections/{section_id}/unarchive": "sections.unarchiveSection",
     "POST tasks": "tasks.createTask",
     "POST tasks/quick": "tasks.quickAddTask",
     "POST tasks/{task_id}": "tasks.updateTask",
@@ -49,7 +52,6 @@
     "GET projects/search": 26,
     "GET reminders": 25,
     "GET reminders/{reminder_id}": 25,
-    "GET sections/archived": 23,
     "GET sections/search": 26,
     "GET tasks/completed/stats": 29,
     "GET user": 24,
@@ -63,8 +65,6 @@
     "POST labels/shared/rename": 28,
     "POST reminders": 25,
     "POST reminders/{reminder_id}": 25,
-    "POST sections/{section_id}/archive": 23,
-    "POST sections/{section_id}/unarchive": 23,
     "POST uploads": 27
   },
   "notPlanned": [

@@ -35,9 +35,13 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 - `getSections({ projectId?, limit? }?): Promise<Section[]>`
 - `getSectionsPage({ projectId?, cursor?, limit? }?): Promise<Paginated<Section>>`
+- `getArchivedSections({ projectId, limit? }): Promise<Section[]>` (most recently archived first)
+- `getArchivedSectionsPage({ projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getSectionById(sectionId): Promise<Section>`
 - `createSection({ name, projectId, order? }): Promise<Section>`
 - `updateSection({ sectionId, name }): Promise<Section>`
+- `archiveSection(sectionId): Promise<Section>`
+- `unarchiveSection(sectionId): Promise<Section>`
 - `deleteSection(sectionId): Promise<void>` (also deletes its tasks)
 
 ## labels
