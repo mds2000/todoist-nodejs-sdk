@@ -1,5 +1,36 @@
-import { Todoist } from '../index';
-import { TodoistError } from '../types';
+import { Todoist, TodoistError, Task } from '../index';
+import { API, calledUrl, errorResponse, noContentResponse, okResponse, rawTask } from './helpers';
+
+const expectedTask: Task = {
+  id: '6X7rM8997g3RQmvh',
+  userId: '2671355',
+  projectId: '6Jf8VQXxpwv56VQ7',
+  sectionId: '3Ty8VQXxpwv28PK3',
+  parentId: null,
+  addedByUid: '2671355',
+  assignedByUid: null,
+  responsibleUid: null,
+  labels: ['work', 'urgent'],
+  deadline: { date: '2025-02-20', lang: 'en' },
+  duration: { amount: 30, unit: 'minute' },
+  isCollapsed: false,
+  checked: false,
+  isDeleted: false,
+  addedAt: '2025-01-10T08:00:00.000000Z',
+  completedAt: null,
+  completedByUid: null,
+  updatedAt: '2025-01-17T10:30:00Z',
+  due: { date: '2025-02-12', string: 'tomorrow', lang: 'en', isRecurring: false },
+  priority: 4,
+  childOrder: 3,
+  orderKey: 'a0',
+  content: 'Buy milk',
+  description: 'Semi-skimmed',
+  noteCount: 0,
+  dayOrder: -1,
+  completedCount: 0,
+  postponedCount: 2,
+};
 
 describe('Todoist Tasks', () => {
   let todoist: Todoist;
@@ -15,782 +46,418 @@ describe('Todoist Tasks', () => {
     jest.restoreAllMocks();
   });
 
-  describe('getTasks', () => {
-    it('should successfully get tasks by projectId', async () => {
-      const mockResponse = [
-        {
-          id: 'task1',
-          content: 'Task 1',
-          projectId: 'project123',
-        },
-        {
-          id: 'task2',
-          content: 'Task 2',
-          projectId: 'project123',
-        },
-      ];
+  describe('task mapping', () => {
+    it('maps every v1 field to camelCase and drops REST v2 fields', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawTask()));
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
+      const task = await todoist.tasks.getTaskById('6X7rM8997g3RQmvh');
 
-      const tasks = await todoist.tasks.getTasks({ projectId: 'project123' });
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks?projectId=project123', {
-        method: 'GET',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: undefined,
-      });
-
-      expect(tasks).toEqual(mockResponse);
+      expect(task).toEqual(expectedTask);
+      for (const legacy of [
+        'url',
+        'commentCount',
+        'isCompleted',
+        'createdAt',
+        'creatorId',
+        'assigneeId',
+        'assignerId',
+        'order',
+      ]) {
+        expect(task).not.toHaveProperty(legacy);
+      }
     });
 
-    it('should successfully get tasks by sectionId', async () => {
-      const mockResponse = [
-        {
-          id: 'task3',
-          content: 'Task 3',
-          sectionId: 'section456',
-        },
-      ];
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const tasks = await todoist.tasks.getTasks({ sectionId: 'section456' });
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.todoist.com/api/v1/tasks?sectionId=section456',
-        expect.objectContaining({
-          method: 'GET',
-        }),
-      );
-
-      expect(tasks).toEqual(mockResponse);
-    });
-
-    it('should successfully get tasks by ids', async () => {
-      const mockResponse = [
-        {
-          id: 'task1',
-          content: 'Task 1',
-        },
-        {
-          id: 'task2',
-          content: 'Task 2',
-        },
-      ];
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const tasks = await todoist.tasks.getTasks({
-        ids: ['task1', 'task2'],
-      });
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.todoist.com/api/v1/tasks?ids=task1%2Ctask2',
-        expect.objectContaining({
-          method: 'GET',
-        }),
-      );
-
-      expect(tasks).toEqual(mockResponse);
-    });
-
-    it('should throw error when all required parameters are missing', async () => {
-      await expect(todoist.tasks.getTasks({})).rejects.toThrow(
-        'At least one of projectId, sectionId, partentId or ids is required',
-      );
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Failed to fetch tasks' }),
-      });
-
-      await expect(todoist.tasks.getTasks({ projectId: 'project123' })).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('createTask', () => {
-    it('should successfully create a task with minimal data', async () => {
-      const mockResponse = {
-        id: 'task123',
-        content: 'Buy groceries',
-        description: '',
-        project_id: 'project123',
-        section_id: null,
-        parent_id: null,
-        order: 1,
-        priority: 1,
-        labels: [],
-        assignee_id: null,
-        assigner_id: null,
-        comment_count: 0,
-        is_completed: false,
-        created_at: '2024-01-01T00:00:00Z',
-        creator_id: 'user123',
-        url: 'https://todoist.com/showTask?id=task123',
-      };
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const task = await todoist.tasks.createTask({ content: 'Buy groceries' });
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ content: 'Buy groceries' }),
-      });
-
-      expect(task).toEqual({
-        id: 'task123',
-        content: 'Buy groceries',
-        description: '',
-        projectId: 'project123',
-        sectionId: null,
-        parentId: null,
-        order: 1,
-        priority: 1,
-        due: undefined,
-        labels: [],
-        assigneeId: null,
-        assignerId: null,
-        commentCount: 0,
-        isCompleted: false,
-        createdAt: '2024-01-01T00:00:00Z',
-        creatorId: 'user123',
-        url: 'https://todoist.com/showTask?id=task123',
-        duration: undefined,
-      });
-    });
-
-    it('should successfully create a task with full data', async () => {
-      const mockResponse = {
-        id: 'task456',
-        content: 'Complete project',
-        description: 'Project description',
-        project_id: 'project123',
-        section_id: 'section456',
-        parent_id: null,
-        order: 2,
-        priority: 4,
-        due: {
-          date: '2024-12-31',
-          is_recurring: false,
-          datetime: '2024-12-31T23:59:59Z',
-          string: 'Dec 31',
-          timezone: 'UTC',
-        },
-        labels: ['urgent', 'work'],
-        assignee_id: 'user456',
-        assigner_id: 'user123',
-        comment_count: 0,
-        is_completed: false,
-        created_at: '2024-01-01T00:00:00Z',
-        creator_id: 'user123',
-        url: 'https://todoist.com/showTask?id=task456',
-        duration: {
-          amount: 30,
-          unit: 'minute',
-        },
-      };
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const task = await todoist.tasks.createTask({
-        content: 'Complete project',
-        description: 'Project description',
-        projectId: 'project123',
-        sectionId: 'section456',
-        priority: 4,
-        labels: ['urgent', 'work'],
-        dueDate: '2024-12-31',
-        assigneeId: 'user456',
-        duration: 30,
-        durationUnit: 'minute',
-      });
-
-      expect(task.id).toBe('task456');
-      expect(task.content).toBe('Complete project');
-      expect(task.priority).toBe(4);
-      expect(task.labels).toEqual(['urgent', 'work']);
-      expect(task.due?.date).toBe('2024-12-31');
-      expect(task.duration?.amount).toBe(30);
-    });
-
-    it('should throw error when content is missing', async () => {
-      await expect(todoist.tasks.createTask({} as any)).rejects.toThrow('content is required to createTask');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Failed to create task' }),
-      });
-
-      await expect(todoist.tasks.createTask({ content: 'Test task' })).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('getTaskById', () => {
-    it('should successfully get a task by id', async () => {
-      const mockResponse = {
-        id: 'task123',
-        content: 'Buy groceries',
-        description: 'Weekly groceries',
-        project_id: 'project123',
-        section_id: 'section456',
-        parent_id: null,
-        order: 1,
-        priority: 2,
-        due: {
-          date: '2024-01-15',
-          is_recurring: false,
-        },
-        labels: ['shopping'],
-        assignee_id: null,
-        assigner_id: null,
-        comment_count: 3,
-        is_completed: false,
-        created_at: '2024-01-01T00:00:00Z',
-        creator_id: 'user123',
-        url: 'https://todoist.com/showTask?id=task123',
-      };
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const task = await todoist.tasks.getTaskById('task123');
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/task123', {
-        method: 'GET',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: undefined,
-      });
-
-      expect(task.id).toBe('task123');
-      expect(task.content).toBe('Buy groceries');
-      expect(task.commentCount).toBe(3);
-    });
-
-    it('should throw error when taskId is missing', async () => {
-      await expect(todoist.tasks.getTaskById('')).rejects.toThrow('taskId is required to getTaskById');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Task not found' }),
-      });
-
-      await expect(todoist.tasks.getTaskById('task123')).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('getCompletedTasks', () => {
-    it('should successfully get completed tasks by completion date', async () => {
-      const mockResponse = {
-        items: [
-          {
-            id: 'completion1',
-            task_id: 'task123',
-            content: 'Completed task 1',
-            project_id: 'project123',
-            section_id: 'section456',
-            completed_at: '2024-01-15T10:00:00Z',
-            user_id: 'user123',
-            note: 'Task note',
-          },
-          {
-            id: 'completion2',
-            task_id: 'task456',
-            content: 'Completed task 2',
-            project_id: 'project123',
+    it('keeps nullable fields as explicit null', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse(
+          rawTask({
             section_id: null,
-            completed_at: '2024-01-14T09:00:00Z',
-            user_id: 'user123',
-          },
-        ],
-      };
+            added_by_uid: null,
+            deadline: null,
+            duration: null,
+            due: null,
+            added_at: null,
+            updated_at: null,
+            order_key: null,
+          }),
+        ),
+      );
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
+      const task = await todoist.tasks.getTaskById('x');
+
+      expect(task.sectionId).toBeNull();
+      expect(task.parentId).toBeNull();
+      expect(task.addedByUid).toBeNull();
+      expect(task.deadline).toBeNull();
+      expect(task.duration).toBeNull();
+      expect(task.due).toBeNull();
+      expect(task.addedAt).toBeNull();
+      expect(task.updatedAt).toBeNull();
+      expect(task.orderKey).toBeNull();
+      expect(task.completedAt).toBeNull();
+    });
+
+    it('maps recurring due dates with timezone, and completed tasks', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse(
+          rawTask({
+            due: {
+              date: '2025-02-12T09:00:00Z',
+              is_recurring: true,
+              lang: 'en',
+              string: 'every day at 9am',
+              timezone: 'Europe/Madrid',
+            },
+            duration: { amount: 1, unit: 'day' },
+            checked: true,
+            completed_at: '2025-02-12T09:10:00Z',
+            completed_by_uid: '2671355',
+            responsible_uid: '999',
+            assigned_by_uid: '2671355',
+          }),
+        ),
+      );
+
+      const task = await todoist.tasks.getTaskById('x');
+
+      expect(task.due).toEqual({
+        date: '2025-02-12T09:00:00Z',
+        string: 'every day at 9am',
+        lang: 'en',
+        isRecurring: true,
+        timezone: 'Europe/Madrid',
       });
+      expect(task.duration).toEqual({ amount: 1, unit: 'day' });
+      expect(task.checked).toBe(true);
+      expect(task.completedAt).toBe('2025-02-12T09:10:00Z');
+      expect(task.completedByUid).toBe('2671355');
+      expect(task.responsibleUid).toBe('999');
+      expect(task.assignedByUid).toBe('2671355');
+    });
+  });
 
-      const tasks = await todoist.tasks.getCompletedTasks({
-        sortBy: 'completionDate',
-        projectId: 'project123',
+  describe('getTasksPage', () => {
+    it('sends snake_case query params and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawTask()], next_cursor: 'abc.def' }));
+
+      const page = await todoist.tasks.getTasksPage({
+        projectId: 'p1',
+        sectionId: 's1',
+        parentId: 't0',
+        label: 'work',
+        ids: ['a', 'b', 'c'],
+        cursor: 'cur.sor',
         limit: 10,
       });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.todoist.com/api/v1/tasks/completed/by_completion_date?project_id=project123&limit=10',
-        expect.objectContaining({
-          method: 'GET',
-        }),
-      );
+      const url = calledUrl(mockFetch);
+      expect(url.origin + url.pathname).toBe(`${API}tasks`);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        project_id: 'p1',
+        section_id: 's1',
+        parent_id: 't0',
+        label: 'work',
+        ids: 'a,b,c',
+        cursor: 'cur.sor',
+        limit: '10',
+      });
+      expect(page).toEqual({ results: [expectedTask], nextCursor: 'abc.def' });
+    });
+  });
 
-      expect(tasks).toHaveLength(2);
-      expect(tasks[0]?.taskId).toBe('task123');
-      expect(tasks[0]?.completedAt).toBe('2024-01-15T10:00:00Z');
+  describe('getTasks', () => {
+    it('returns a mapped Task[] (same shape as 0.0.12 declared) walking every page', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '1' })], next_cursor: 'c1.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '2' })], next_cursor: null }));
+
+      const tasks = await todoist.tasks.getTasks({ projectId: 'p1', ids: ['1', '2'] });
+
+      expect(Array.isArray(tasks)).toBe(true);
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2']);
+      expect(tasks[0]).toEqual({ ...expectedTask, id: '1' });
+      expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({
+        project_id: 'p1',
+        ids: '1,2',
+        limit: '200',
+      });
+      expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({
+        project_id: 'p1',
+        ids: '1,2',
+        limit: '200',
+        cursor: 'c1.x',
+      });
     });
 
-    it('should successfully get completed tasks by due date', async () => {
-      const mockResponse = {
-        items: [
-          {
-            id: 'completion3',
-            task_id: 'task789',
-            content: 'Completed task 3',
-            project_id: 'project123',
-            section_id: null,
-            completed_at: '2024-01-16T11:00:00Z',
-            user_id: 'user123',
-          },
-        ],
-      };
+    it('treats limit as the maximum number of results', async () => {
+      mockFetch
+        .mockResolvedValueOnce(
+          okResponse({ results: [rawTask({ id: '1' }), rawTask({ id: '2' })], next_cursor: 'c1.x' }),
+        )
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '3' })], next_cursor: 'c2.x' }));
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
+      const tasks = await todoist.tasks.getTasks({ projectId: 'p1', limit: 3 });
 
-      const tasks = await todoist.tasks.getCompletedTasks({
-        sortBy: 'dueDate',
-        since: '2024-01-01',
-        until: '2024-01-31',
-      });
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.todoist.com/api/v1/tasks/completed/by_due_date?since=2024-01-01&until=2024-01-31',
-        expect.objectContaining({
-          method: 'GET',
-        }),
-      );
-
-      expect(tasks).toHaveLength(1);
-      expect(tasks[0]?.taskId).toBe('task789');
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2', '3']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(calledUrl(mockFetch, 0).searchParams.get('limit')).toBe('3');
+      expect(calledUrl(mockFetch, 1).searchParams.get('limit')).toBe('1');
     });
 
-    it('should throw error when sortBy is missing', async () => {
-      await expect(todoist.tasks.getCompletedTasks({} as any)).rejects.toThrow(
-        'sortBy is required to getCompletedTasks',
-      );
+    it('can be called without filters', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+
+      await expect(todoist.tasks.getTasks()).resolves.toEqual([]);
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks?limit=200`);
     });
 
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Failed to fetch completed tasks' }),
+    it('rejects an invalid limit', async () => {
+      await expect(todoist.tasks.getTasks({ limit: 0 })).rejects.toThrow('limit must be a positive integer');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('sends the auth header', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      await todoist.tasks.getTasks({ projectId: 'p1' });
+      expect(mockFetch.mock.calls[0][1]).toEqual({
+        method: 'GET',
+        headers: { Authorization: 'Bearer test-api-key', 'Content-Type': 'application/json' },
+        body: undefined,
+      });
+    });
+  });
+
+  describe('getTasksByFilterPage', () => {
+    it('sends the filter as `query` (not `filter`) and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawTask()], next_cursor: 'n.c' }));
+
+      const page = await todoist.tasks.getTasksByFilterPage({
+        query: 'today | overdue',
+        lang: 'en',
+        limit: 25,
+        cursor: 'a.b',
       });
 
-      await expect(todoist.tasks.getCompletedTasks({ sortBy: 'completionDate' })).rejects.toThrow(TodoistError);
+      const url = calledUrl(mockFetch);
+      expect(url.pathname).toBe('/api/v1/tasks/filter');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        query: 'today | overdue',
+        lang: 'en',
+        limit: '25',
+        cursor: 'a.b',
+      });
+      expect(url.searchParams.has('filter')).toBe(false);
+      expect(page).toEqual({ results: [expectedTask], nextCursor: 'n.c' });
+    });
+
+    it('forwards optional project/section/parent scoping as snake_case', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      await todoist.tasks.getTasksByFilterPage({ query: 'p1', projectId: 'p', sectionId: 's', parentId: 't' });
+      const params = calledUrl(mockFetch).searchParams;
+      expect(params.get('project_id')).toBe('p');
+      expect(params.get('section_id')).toBe('s');
+      expect(params.get('parent_id')).toBe('t');
+    });
+
+    it('validates query', async () => {
+      await expect(todoist.tasks.getTasksByFilterPage({ query: '' })).rejects.toThrow(
+        'query is required to getTasksByFilterPage',
+      );
+      await expect(todoist.tasks.getTasksByFilterPage({ query: 'x'.repeat(1025) })).rejects.toThrow(
+        'query must be at most 1024 characters',
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 
   describe('getTasksByFilter', () => {
-    it('should successfully get tasks by filter', async () => {
-      const mockResponse = {
-        results: [
-          {
-            id: 'task123',
-            content: 'Task with label',
-            description: '',
-            project_id: 'project123',
-            section_id: null,
-            parent_id: null,
-            order: 1,
-            priority: 1,
-            labels: ['urgent'],
-            assignee_id: null,
-            assigner_id: null,
-            comment_count: 0,
-            is_completed: false,
-            created_at: '2024-01-01T00:00:00Z',
-            creator_id: 'user123',
-            url: 'https://todoist.com/showTask?id=task123',
-          },
-        ],
-      };
+    it('walks 3 cursor pages with the same params and max page size', async () => {
+      mockFetch
+        .mockResolvedValueOnce(
+          okResponse({ results: [rawTask({ id: '1' }), rawTask({ id: '2' })], next_cursor: 'p2.x' }),
+        )
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '3' })], next_cursor: 'p3.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawTask({ id: '4' })], next_cursor: null }));
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
+      const tasks = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' });
 
-      const tasks = await todoist.tasks.getTasksByFilter({
-        filter: '@urgent',
-        limit: 20,
-      });
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2', '3', '4']);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      const pages = [0, 1, 2].map((i) => Object.fromEntries(calledUrl(mockFetch, i).searchParams));
+      expect(pages[0]).toEqual({ query: 'today | overdue', limit: '200' });
+      expect(pages[1]).toEqual({ query: 'today | overdue', limit: '200', cursor: 'p2.x' });
+      expect(pages[2]).toEqual({ query: 'today | overdue', limit: '200', cursor: 'p3.x' });
+    });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.todoist.com/api/v1/tasks/filter?filter=%40urgent&limit=20',
-        expect.objectContaining({
-          method: 'GET',
-        }),
+    it('stops at limit results', async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ results: [rawTask({ id: '1' }), rawTask({ id: '2' })], next_cursor: 'p2.x' }),
       );
-
-      expect(tasks).toHaveLength(1);
-      expect(tasks[0]?.labels).toContain('urgent');
+      const tasks = await todoist.tasks.getTasksByFilter({ query: 'today', limit: 2 });
+      expect(tasks.map((t) => t.id)).toEqual(['1', '2']);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
-    it('should throw error when filter is missing', async () => {
-      await expect(todoist.tasks.getTasksByFilter({} as any)).rejects.toThrow('filter is required to getTasksByFilter');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Invalid filter' }),
-      });
-
-      await expect(todoist.tasks.getTasksByFilter({ filter: 'invalid' })).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('quickAddTask', () => {
-    it('should successfully quick add a task', async () => {
-      const mockResponse = {
-        id: 'task789',
-        content: 'Buy milk tomorrow',
-        description: '',
-        project_id: 'inbox',
-        section_id: null,
-        parent_id: null,
-        order: 1,
-        priority: 1,
-        due: {
-          date: '2024-01-16',
-          is_recurring: false,
-          string: 'tomorrow',
-        },
-        labels: [],
-        assignee_id: null,
-        assigner_id: null,
-        comment_count: 0,
-        is_completed: false,
-        created_at: '2024-01-15T00:00:00Z',
-        creator_id: 'user123',
-        url: 'https://todoist.com/showTask?id=task789',
-      };
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const task = await todoist.tasks.quickAddTask({
-        text: 'Buy milk tomorrow',
-        note: 'From grocery store',
-      });
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/quick', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          text: 'Buy milk tomorrow',
-          note: 'From grocery store',
-        }),
-      });
-
-      expect(task.id).toBe('task789');
-      expect(task.content).toBe('Buy milk tomorrow');
-    });
-
-    it('should throw error when text is missing', async () => {
-      await expect(todoist.tasks.quickAddTask({} as any)).rejects.toThrow('text is required to quickAddTask');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Failed to quick add task' }),
-      });
-
-      await expect(todoist.tasks.quickAddTask({ text: 'Test task' })).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('reopenTask', () => {
-    it('should successfully reopen a task', async () => {
-      const mockResponse = {
-        id: 'task123',
-        content: 'Reopened task',
-        description: '',
-        project_id: 'project123',
-        section_id: null,
-        parent_id: null,
-        order: 1,
-        priority: 1,
-        labels: [],
-        assignee_id: null,
-        assigner_id: null,
-        comment_count: 0,
-        is_completed: false,
-        created_at: '2024-01-01T00:00:00Z',
-        creator_id: 'user123',
-        url: 'https://todoist.com/showTask?id=task123',
-      };
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const task = await todoist.tasks.reopenTask('task123');
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/task123/reopen', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: undefined,
-      });
-
-      expect(task.id).toBe('task123');
-      expect(task.isCompleted).toBe(false);
-    });
-
-    it('should throw error when taskId is missing', async () => {
-      await expect(todoist.tasks.reopenTask('')).rejects.toThrow('taskId is required to reopenTask');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Task not found' }),
-      });
-
-      await expect(todoist.tasks.reopenTask('task123')).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('closeTask', () => {
-    it('should successfully close a task', async () => {
-      mockFetch.mockResolvedValue({
-        status: 204,
-        ok: true,
-      });
-
-      await todoist.tasks.closeTask('task123');
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/task123/close', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: undefined,
-      });
-    });
-
-    it('should throw error when taskId is missing', async () => {
-      await expect(todoist.tasks.closeTask('')).rejects.toThrow('taskId is required to closeTask');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Task not found' }),
-      });
-
-      await expect(todoist.tasks.closeTask('task123')).rejects.toThrow(TodoistError);
-    });
-  });
-
-  describe('moveTask', () => {
-    it('should successfully move a task to a different project', async () => {
-      mockFetch.mockResolvedValue({
-        status: 204,
-        ok: true,
-      });
-
-      await todoist.tasks.moveTask({
-        taskId: 'task123',
-        projectId: 'project456',
-      });
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/task123/move', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ project_id: 'project456' }),
-      });
-    });
-
-    it('should successfully move a task to a different section', async () => {
-      mockFetch.mockResolvedValue({
-        status: 204,
-        ok: true,
-      });
-
-      await todoist.tasks.moveTask({
-        taskId: 'task123',
-        sectionId: 'section789',
-      });
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/task123/move', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ section_id: 'section789' }),
-      });
-    });
-
-    it('should throw error when taskId is missing', async () => {
-      await expect(todoist.tasks.moveTask({} as any)).rejects.toThrow('taskId is required to moveTask');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Invalid move operation' }),
-      });
-
-      await expect(todoist.tasks.moveTask({ taskId: 'task123', projectId: 'project456' })).rejects.toThrow(
-        TodoistError,
+    it('validates query before calling the API', async () => {
+      await expect(todoist.tasks.getTasksByFilter({ query: '' })).rejects.toThrow(
+        'query is required to getTasksByFilter',
       );
+      await expect(todoist.tasks.getTasksByFilter({ query: 'x'.repeat(1025) })).rejects.toThrow(TodoistError);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('propagates errors from a later page', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawTask()], next_cursor: 'p2.x' }))
+        .mockResolvedValueOnce(errorResponse(429, { error: 'Too many requests' }, { 'Retry-After': '15' }));
+
+      await expect(todoist.tasks.getTasksByFilter({ query: 'today' })).rejects.toMatchObject({
+        status: 429,
+        retryAfter: 15,
+      });
+    });
+  });
+
+  describe('createTask', () => {
+    it('sends a snake_case body and maps the response', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawTask()));
+
+      const task = await todoist.tasks.createTask({
+        content: 'Buy milk',
+        projectId: 'p1',
+        dueString: 'tomorrow',
+        priority: 4,
+        duration: 30,
+        durationUnit: 'minute',
+      });
+
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        content: 'Buy milk',
+        project_id: 'p1',
+        due_string: 'tomorrow',
+        priority: 4,
+        duration: 30,
+        duration_unit: 'minute',
+      });
+      expect(task).toEqual(expectedTask);
+    });
+
+    it('requires content', async () => {
+      await expect(todoist.tasks.createTask({ content: '' })).rejects.toThrow('content is required to createTask');
+    });
+  });
+
+  describe('getTaskById', () => {
+    it('calls the right URL', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawTask()));
+      await todoist.tasks.getTaskById('abc');
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks/abc`);
+    });
+
+    it('requires taskId', async () => {
+      await expect(todoist.tasks.getTaskById('')).rejects.toThrow('taskId is required to getTaskById');
+    });
+
+    it('exposes 404 status', async () => {
+      mockFetch.mockResolvedValue(
+        errorResponse(404, { error: 'Task not found', error_tag: 'NOT_FOUND', http_code: 404 }),
+      );
+      await expect(todoist.tasks.getTaskById('nope')).rejects.toMatchObject({ status: 404, errorTag: 'NOT_FOUND' });
     });
   });
 
   describe('updateTask', () => {
-    it('should successfully update a task', async () => {
-      const mockResponse = {
-        id: 'task123',
-        content: 'Updated task content',
-        description: 'Updated description',
-        project_id: 'project123',
-        section_id: null,
-        parent_id: null,
-        order: 1,
-        priority: 3,
-        labels: ['updated'],
-        assignee_id: 'user456',
-        assigner_id: null,
-        comment_count: 0,
-        is_completed: false,
-        created_at: '2024-01-01T00:00:00Z',
-        creator_id: 'user123',
-        url: 'https://todoist.com/showTask?id=task123',
-      };
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const task = await todoist.tasks.updateTask({
-        taskId: 'task123',
-        content: 'Updated task content',
-        description: 'Updated description',
-        priority: 3,
-        labels: ['updated'],
-      });
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.todoist.com/api/v1/tasks/task123',
-        expect.objectContaining({
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer test-api-key',
-            'Content-Type': 'application/json',
-          },
-        }),
-      );
-
-      // Verify the body contains the correct fields
-      const callArgs = mockFetch.mock.calls[0][1];
-      const bodyObj = JSON.parse(callArgs.body);
-      expect(bodyObj).toEqual({
-        content: 'Updated task content',
-        description: 'Updated description',
-        labels: ['updated'],
-        priority: 3,
-      });
-
-      expect(task.id).toBe('task123');
-      expect(task.content).toBe('Updated task content');
-      expect(task.priority).toBe(3);
+    it('maps the response with the shared mapper', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawTask({ content: 'Updated' })));
+      const task = await todoist.tasks.updateTask({ taskId: 'abc', content: 'Updated' });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks/abc`);
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ content: 'Updated' });
+      expect(task).toEqual({ ...expectedTask, content: 'Updated' });
     });
 
-    it('should throw error when taskId is missing', async () => {
-      await expect(todoist.tasks.updateTask({} as any)).rejects.toThrow('taskId is required to updateTask');
-    });
-
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Task not found' }),
-      });
-
-      await expect(todoist.tasks.updateTask({ taskId: 'task123', content: 'Updated' })).rejects.toThrow(TodoistError);
+    it('requires taskId', async () => {
+      await expect(todoist.tasks.updateTask({ taskId: '' })).rejects.toThrow('taskId is required to updateTask');
     });
   });
 
-  describe('deleteTask', () => {
-    it('should successfully delete a task', async () => {
-      mockFetch.mockResolvedValue({
-        status: 204,
-        ok: true,
-      });
-
-      await todoist.tasks.deleteTask('task123');
-
-      expect(mockFetch).toHaveBeenCalledWith('https://api.todoist.com/api/v1/tasks/task123', {
-        method: 'DELETE',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Content-Type': 'application/json',
-        },
-        body: undefined,
-      });
+  describe('quickAddTask', () => {
+    it('maps the response with the shared mapper', async () => {
+      mockFetch.mockResolvedValue(okResponse({ ...rawTask(), note: null, reminder: null, meta: null }));
+      const task = await todoist.tasks.quickAddTask({ text: 'Buy milk tomorrow p1' });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ text: 'Buy milk tomorrow p1' });
+      expect(task).toEqual(expectedTask);
     });
 
-    it('should throw error when taskId is missing', async () => {
+    it('requires text', async () => {
+      await expect(todoist.tasks.quickAddTask({ text: '' })).rejects.toThrow('text is required to quickAddTask');
+    });
+  });
+
+  describe('reopenTask / closeTask / deleteTask / moveTask', () => {
+    it('reopenTask handles 204 and resolves void', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(todoist.tasks.reopenTask('abc')).resolves.toBeUndefined();
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks/abc/reopen`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+    });
+
+    it('closeTask handles 204', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(todoist.tasks.closeTask('abc')).resolves.toBeUndefined();
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}tasks/abc/close`);
+    });
+
+    it('deleteTask handles 204', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(todoist.tasks.deleteTask('abc')).resolves.toBeUndefined();
+      expect(mockFetch.mock.calls[0][1].method).toBe('DELETE');
+    });
+
+    it('moveTask sends snake_case body', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await todoist.tasks.moveTask({ taskId: 'abc', sectionId: 's1' });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ section_id: 's1' });
+    });
+
+    it('validate ids', async () => {
+      await expect(todoist.tasks.reopenTask('')).rejects.toThrow('taskId is required to reopenTask');
+      await expect(todoist.tasks.closeTask('')).rejects.toThrow('taskId is required to closeTask');
       await expect(todoist.tasks.deleteTask('')).rejects.toThrow('taskId is required to deleteTask');
+      await expect(todoist.tasks.moveTask({ taskId: '' })).rejects.toThrow('taskId is required to moveTask');
+    });
+  });
+
+  describe('getCompletedTasks', () => {
+    it('uses the by_completion_date endpoint and maps items', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse({
+          items: [
+            {
+              id: 'c1',
+              task_id: 't1',
+              content: 'Done',
+              project_id: 'p1',
+              section_id: null,
+              completed_at: '2025-01-01T00:00:00Z',
+              user_id: 'u1',
+            },
+          ],
+          next_cursor: null,
+        }),
+      );
+
+      const result = await todoist.tasks.getCompletedTasks({ sortBy: 'completionDate', since: '2025-01-01T00:00:00Z' });
+
+      const url = calledUrl(mockFetch);
+      expect(url.pathname).toBe('/api/v1/tasks/completed/by_completion_date');
+      expect(url.searchParams.get('since')).toBe('2025-01-01T00:00:00Z');
+      expect(result[0]?.taskId).toBe('t1');
     });
 
-    it('should handle API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'Task not found' }),
-      });
-
-      await expect(todoist.tasks.deleteTask('task123')).rejects.toThrow(TodoistError);
+    it('requires sortBy', async () => {
+      await expect(todoist.tasks.getCompletedTasks({} as any)).rejects.toThrow(
+        'sortBy is required to getCompletedTasks',
+      );
     });
   });
 });

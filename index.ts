@@ -1,17 +1,28 @@
+import { mapLabel, mapPage, mapProject, mapSection, mapTask } from './mappers';
+import { collectAllPages } from './pagination';
 import {
   CompletedTask,
   CreateProjectRequest,
   CreateSectionRequest,
   CreateTaskRequest,
-  GetAllTasksRequest,
+  GetArchivedProjectsPageRequest,
   GetArchivedProjectsRequest,
   GetCompletedTasksRequest,
+  GetLabelsPageRequest,
+  GetLabelsRequest,
   GetProjectColaboratorsRequest,
+  GetProjectsPageRequest,
   GetProjectsRequest,
+  GetSectionsPageRequest,
   GetSectionsRequest,
+  GetTasksByFilterPageRequest,
   GetTasksByFilterRequest,
+  GetTasksPageRequest,
+  GetTasksRequest,
+  Label,
   Method,
   MoveTaskRequest,
+  Paginated,
   Project,
   ProjectColaborator,
   ProjectPermissions,
@@ -28,6 +39,60 @@ import {
   todoistApiUrl,
 } from './types';
 
+export { TodoistError, ProjectCollaboratorActionName } from './types';
+export type {
+  Action,
+  CollaboratorAction,
+  CompletedTask,
+  CreateProjectRequest,
+  CreateSectionRequest,
+  CreateTaskRequest,
+  Deadline,
+  Due,
+  Duration,
+  GetAllTasksRequest,
+  GetArchivedProjectsPageRequest,
+  GetArchivedProjectsRequest,
+  GetCompletedTasksRequest,
+  GetLabelsPageRequest,
+  GetLabelsRequest,
+  GetProjectColaboratorsRequest,
+  GetProjectsPageRequest,
+  GetProjectsRequest,
+  GetSectionsPageRequest,
+  GetSectionsRequest,
+  GetTasksByFilterPageRequest,
+  GetTasksByFilterRequest,
+  GetTasksPageRequest,
+  GetTasksRequest,
+  Label,
+  ListRequest,
+  MoveTaskRequest,
+  Paginated,
+  PaginationRequest,
+  Project,
+  ProjectColaborator,
+  ProjectPermissions,
+  QuickAddTaskRequest,
+  Section,
+  Task,
+  TodoistArgs,
+  TodoistErrorOptions,
+  UpdateProjectRequest,
+  UpdateSectionRequest,
+  UpdateTaskRequest,
+} from './types';
+
+/** Parses a `Retry-After` header (delta-seconds or HTTP-date) into seconds. */
+const parseRetryAfter = (header: string | null | undefined): number | undefined => {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds);
+  const date = Date.parse(header);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, Math.ceil((date - Date.now()) / 1000));
+};
+
 export class Todoist {
   private readonly apiKey: string;
 
@@ -39,38 +104,89 @@ export class Todoist {
     this.apiKey = apiKey;
   }
 
-  private async callTodoistApi({ resource, method, body, query }: TodoistCallArgs): Promise<any> {
+  /** Removes the API token from any string that could end up in an error. */
+  private redact(text: string): string {
+    return text.split(this.apiKey).join('[REDACTED]');
+  }
+
+  /** Returns a JSON-safe copy of `value` with the API token redacted from every string. */
+  private redactDeep(value: unknown): unknown {
+    if (value === undefined) return undefined;
     try {
-      let url = `${todoistApiUrl}${resource}`;
-      const headers = {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
-      };
-      if (query) {
-        const params = new URLSearchParams(query);
-        url += `?${params.toString()}`;
+      return JSON.parse(JSON.stringify(value), (_key, v) => (typeof v === 'string' ? this.redact(v) : v));
+    } catch {
+      return undefined;
+    }
+  }
+
+  private validateFilterQuery(request: { query?: string } | undefined, method: string): void {
+    if (!request?.query) {
+      throw new TodoistError(`query is required to ${method}`);
+    }
+    if (request.query.length > 1024) {
+      throw new TodoistError('query must be at most 1024 characters');
+    }
+  }
+
+  private async callTodoistApi({ resource, method, body, query }: TodoistCallArgs): Promise<any> {
+    let url = `${todoistApiUrl}${resource}`;
+    if (query) {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== '') params.append(key, String(value));
       }
-      const response = await fetch(url, {
+      const qs = params.toString();
+      if (qs) url += `?${qs}`;
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
         method,
-        headers,
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
         body: body ? JSON.stringify(body) : undefined,
       });
-
-      // Handle 204 No Content responses (e.g., DELETE operations)
-      if (response.status === 204) {
-        return;
-      }
-
-      const responseJson = await response.json();
-      if (!response.ok || responseJson.error || responseJson.http_code) {
-        throw new TodoistError(responseJson.error || responseJson.http_code, {
-          cause: responseJson,
-        });
-      }
-      return responseJson;
     } catch (error) {
-      throw new TodoistError('Error calling Todoist API', { cause: error });
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new TodoistError(this.redact(`Network error calling Todoist API: ${reason}`));
     }
+
+    // Handle 204 No Content responses (e.g., DELETE, close, reopen)
+    if (response.status === 204) {
+      return;
+    }
+
+    let responseJson: any;
+    try {
+      responseJson = await response.json();
+    } catch {
+      responseJson = undefined;
+    }
+
+    if (!response.ok) {
+      const status = response.status;
+      const errorBody = responseJson && typeof responseJson === 'object' ? responseJson : undefined;
+      const retryAfter =
+        parseRetryAfter(response.headers?.get?.('Retry-After')) ??
+        (typeof errorBody?.error_extra?.retry_after === 'number' ? errorBody.error_extra.retry_after : undefined);
+      const reason = errorBody?.error ?? (status ? `HTTP ${status}` : 'Unknown error');
+      throw new TodoistError(this.redact(`Todoist API error${status ? ` (${status})` : ''}: ${reason}`), {
+        status,
+        retryAfter,
+        errorTag: errorBody?.error_tag,
+        errorCode: errorBody?.error_code,
+        cause: this.redactDeep(errorBody),
+      });
+    }
+
+    if (responseJson === undefined) {
+      throw new TodoistError('Invalid JSON response from Todoist API', { status: response.status });
+    }
+
+    return responseJson;
   }
 
   public readonly projects = {
@@ -83,89 +199,31 @@ export class Todoist {
         resource: `${resources.projects}/${projectId}`,
         method: Method.Get,
       });
-      return {
-        id: response.id,
-        canAssignTasks: response.can_assign_tasks,
-        childOrder: response.child_order,
-        color: response.color,
-        creatorUid: response.creator_uid,
-        createdAt: response.created_at,
-        isArchived: response.is_archived,
-        isDeleted: response.is_deleted,
-        isFavorite: response.is_favorite,
-        isFrozen: response.is_frozen,
-        name: response.name,
-        updatedAt: response.updated_at,
-        viewStyle: response.view_style,
-        defaultOrder: response.default_order,
-        description: response.description,
-        publicKey: response.public_key,
-        role: response.role,
-        parentId: response.parent_id,
-        inboxProject: response.inbox_project,
-        isCollapsed: response.is_collapsed,
-        isShared: response.is_shared,
-      };
+      return mapProject(response);
     },
-    getProjects: async (request?: GetProjectsRequest): Promise<Project[]> => {
+    /** Returns every project (all pages), or at most `limit` projects. */
+    getProjects: async (request: GetProjectsRequest = {}): Promise<Project[]> =>
+      collectAllPages((cursor, limit) => this.projects.getProjectsPage({ cursor, limit }), request.limit),
+    /** Returns one page of projects. Pass `nextCursor` back as `cursor` to get the next one. */
+    getProjectsPage: async (request: GetProjectsPageRequest = {}): Promise<Paginated<Project>> => {
       const response = await this.callTodoistApi({
         resource: resources.projects,
         method: Method.Get,
-        query: request,
+        query: { cursor: request.cursor, limit: request.limit },
       });
-      return response.results.map((p: any) => ({
-        id: p.id,
-        canAssignTasks: p.can_assign_tasks,
-        childOrder: p.child_order,
-        color: p.color,
-        creatorUid: p.creator_uid,
-        createdAt: p.created_at,
-        isArchived: p.is_archived,
-        isDeleted: p.is_deleted,
-        isFavorite: p.is_favorite,
-        isFrozen: p.is_frozen,
-        name: p.name,
-        updatedAt: p.updated_at,
-        viewStyle: p.view_style,
-        defaultOrder: p.default_order,
-        description: p.description,
-        publicKey: p.public_key,
-        role: p.role,
-        parentId: p.parent_id,
-        inboxProject: p.inbox_project,
-        isCollapsed: p.is_collapsed,
-        isShared: p.is_shared,
-      }));
+      return mapPage(response, mapProject);
     },
-    getArchivedProjects: async (request?: GetArchivedProjectsRequest): Promise<Project[]> => {
+    /** Returns every archived project (all pages), or at most `limit` projects. */
+    getArchivedProjects: async (request: GetArchivedProjectsRequest = {}): Promise<Project[]> =>
+      collectAllPages((cursor, limit) => this.projects.getArchivedProjectsPage({ cursor, limit }), request.limit),
+    /** Returns one page of archived projects. */
+    getArchivedProjectsPage: async (request: GetArchivedProjectsPageRequest = {}): Promise<Paginated<Project>> => {
       const response = await this.callTodoistApi({
         resource: `${resources.projects}/archived`,
         method: Method.Get,
-        query: request,
+        query: { cursor: request.cursor, limit: request.limit },
       });
-      return response.results.map((p: any) => ({
-        id: p.id,
-        canAssignTasks: p.can_assign_tasks,
-        childOrder: p.child_order,
-        color: p.color,
-        creatorUid: p.creator_uid,
-        createdAt: p.created_at,
-        isArchived: p.is_archived,
-        isDeleted: p.is_deleted,
-        isFavorite: p.is_favorite,
-        isFrozen: p.is_frozen,
-        name: p.name,
-        updatedAt: p.updated_at,
-        viewStyle: p.view_style,
-        defaultOrder: p.default_order,
-        description: p.description,
-        publicKey: p.public_key,
-        role: p.role,
-        parentId: p.parent_id,
-        inboxProject: p.inbox_project,
-        isCollapsed: p.is_collapsed,
-        isShared: p.is_shared,
-      }));
+      return mapPage(response, mapProject);
     },
     getProjectColaborators: async (request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]> => {
       if (!request.projectId) {
@@ -208,29 +266,7 @@ export class Todoist {
         method: Method.Post,
         body: request,
       });
-      return {
-        id: response.id,
-        canAssignTasks: response.can_assign_tasks,
-        childOrder: response.child_order,
-        color: response.color,
-        creatorUid: response.creator_uid,
-        createdAt: response.created_at,
-        isArchived: response.is_archived,
-        isDeleted: response.is_deleted,
-        isFavorite: response.is_favorite,
-        isFrozen: response.is_frozen,
-        name: response.name,
-        updatedAt: response.updated_at,
-        viewStyle: response.view_style,
-        defaultOrder: response.default_order,
-        description: response.description,
-        publicKey: response.public_key,
-        role: response.role,
-        parentId: response.parent_id,
-        inboxProject: response.inbox_project,
-        isCollapsed: response.is_collapsed,
-        isShared: response.is_shared,
-      };
+      return mapProject(response);
     },
     updateProject: async (request: UpdateProjectRequest): Promise<Project> => {
       if (!request.projectId) {
@@ -249,48 +285,22 @@ export class Todoist {
           ...(request.isCollapsed ? { is_collapsed: request.isCollapsed } : {}),
         },
       });
-      return {
-        id: response.id,
-        canAssignTasks: response.can_assign_tasks,
-        childOrder: response.child_order,
-        color: response.color,
-        creatorUid: response.creator_uid,
-        createdAt: response.created_at,
-        isArchived: response.is_archived,
-        isDeleted: response.is_deleted,
-        isFavorite: response.is_favorite,
-        isFrozen: response.is_frozen,
-        name: response.name,
-        updatedAt: response.updated_at,
-        viewStyle: response.view_style,
-        defaultOrder: response.default_order,
-        description: response.description,
-        publicKey: response.public_key,
-        role: response.role,
-        parentId: response.parent_id,
-        inboxProject: response.inbox_project,
-        isCollapsed: response.is_collapsed,
-        isShared: response.is_shared,
-      };
+      return mapProject(response);
     },
   };
 
   public readonly sections = {
-    getSections: async (request?: GetSectionsRequest): Promise<Section[]> => {
+    /** Returns every section (all pages), or at most `limit` sections. */
+    getSections: async ({ limit: maxResults, ...filters }: GetSectionsRequest = {}): Promise<Section[]> =>
+      collectAllPages((cursor, limit) => this.sections.getSectionsPage({ ...filters, cursor, limit }), maxResults),
+    /** Returns one page of sections. */
+    getSectionsPage: async (request: GetSectionsPageRequest = {}): Promise<Paginated<Section>> => {
       const response = await this.callTodoistApi({
         resource: resources.sections,
         method: Method.Get,
-        query: request,
+        query: { project_id: request.projectId, cursor: request.cursor, limit: request.limit },
       });
-      return response.results.map((s: any) => ({
-        id: s.id,
-        name: s.name,
-        projectId: s.project_id,
-        order: s.order,
-        isCollapsed: s.is_collapsed,
-        createdAt: s.created_at,
-        updatedAt: s.updated_at,
-      }));
+      return mapPage(response, mapSection);
     },
     createSection: async (request: CreateSectionRequest): Promise<Section> => {
       if (!request.name) {
@@ -309,19 +319,7 @@ export class Todoist {
           ...(request.order ? { order: request.order } : {}),
         },
       });
-      return {
-        id: response.id,
-        name: response.name,
-        userId: response.user_id,
-        projectId: response.project_id,
-        sectionOrder: response.section_order,
-        isCollapsed: response.is_collapsed,
-        addedAt: response.added_at,
-        updatedAt: response.updated_at,
-        archivedAt: response.archived_at,
-        isArchived: response.is_archived,
-        isDeleted: response.is_deleted,
-      };
+      return mapSection(response);
     },
     getSectionById: async (sectionId: string): Promise<Section> => {
       if (!sectionId) {
@@ -332,19 +330,7 @@ export class Todoist {
         resource: `${resources.sections}/${sectionId}`,
         method: Method.Get,
       });
-      return {
-        id: response.id,
-        name: response.name,
-        userId: response.user_id,
-        projectId: response.project_id,
-        sectionOrder: response.section_order,
-        isCollapsed: response.is_collapsed,
-        addedAt: response.added_at,
-        updatedAt: response.updated_at,
-        archivedAt: response.archived_at,
-        isArchived: response.is_archived,
-        isDeleted: response.is_deleted,
-      };
+      return mapSection(response);
     },
     updateSection: async (request: UpdateSectionRequest): Promise<Section> => {
       if (!request.sectionId) {
@@ -361,19 +347,7 @@ export class Todoist {
           name: request.name,
         },
       });
-      return {
-        id: response.id,
-        name: response.name,
-        userId: response.user_id,
-        projectId: response.project_id,
-        sectionOrder: response.section_order,
-        isCollapsed: response.is_collapsed,
-        addedAt: response.added_at,
-        updatedAt: response.updated_at,
-        archivedAt: response.archived_at,
-        isArchived: response.is_archived,
-        isDeleted: response.is_deleted,
-      };
+      return mapSection(response);
     },
     deleteSection: async (sectionId: string): Promise<void> => {
       if (!sectionId) {
@@ -387,17 +361,41 @@ export class Todoist {
     },
   };
 
-  public readonly tasks = {
-    getTasks: async (request: GetAllTasksRequest): Promise<Task[]> => {
-      if (!request.projectId && !request.sectionId && !request.parentId && !request.ids) {
-        throw new TodoistError('At least one of projectId, sectionId, partentId or ids is required');
-      }
+  public readonly labels = {
+    /** Returns every personal label (all pages), or at most `limit` labels. */
+    getLabels: async (request: GetLabelsRequest = {}): Promise<Label[]> =>
+      collectAllPages((cursor, limit) => this.labels.getLabelsPage({ cursor, limit }), request.limit),
+    /** Returns one page of personal labels. */
+    getLabelsPage: async (request: GetLabelsPageRequest = {}): Promise<Paginated<Label>> => {
+      const response = await this.callTodoistApi({
+        resource: resources.labels,
+        method: Method.Get,
+        query: { cursor: request.cursor, limit: request.limit },
+      });
+      return mapPage(response, mapLabel);
+    },
+  };
 
-      return this.callTodoistApi({
+  public readonly tasks = {
+    /** Returns every matching task (all pages), or at most `limit` tasks. */
+    getTasks: async ({ limit: maxResults, ...filters }: GetTasksRequest = {}): Promise<Task[]> =>
+      collectAllPages((cursor, limit) => this.tasks.getTasksPage({ ...filters, cursor, limit }), maxResults),
+    /** Returns one page of tasks. */
+    getTasksPage: async (request: GetTasksPageRequest = {}): Promise<Paginated<Task>> => {
+      const response = await this.callTodoistApi({
         resource: resources.tasks,
         method: Method.Get,
-        query: request,
+        query: {
+          project_id: request.projectId,
+          section_id: request.sectionId,
+          parent_id: request.parentId,
+          label: request.label,
+          ids: request.ids?.length ? request.ids.join(',') : undefined,
+          cursor: request.cursor,
+          limit: request.limit,
+        },
       });
+      return mapPage(response, mapTask);
     },
     createTask: async (request: CreateTaskRequest): Promise<Task> => {
       if (!request.content) {
@@ -425,39 +423,7 @@ export class Todoist {
           ...(request.durationUnit ? { duration_unit: request.durationUnit } : {}),
         },
       });
-      return {
-        id: response.id,
-        content: response.content,
-        description: response.description,
-        projectId: response.project_id,
-        sectionId: response.section_id,
-        parentId: response.parent_id,
-        order: response.order,
-        priority: response.priority,
-        due: response.due
-          ? {
-              date: response.due.date,
-              isRecurring: response.due.is_recurring,
-              datetime: response.due.datetime,
-              string: response.due.string,
-              timezone: response.due.timezone,
-            }
-          : undefined,
-        labels: response.labels || [],
-        assigneeId: response.assignee_id,
-        assignerId: response.assigner_id,
-        commentCount: response.comment_count,
-        isCompleted: response.is_completed,
-        createdAt: response.created_at,
-        creatorId: response.creator_id,
-        url: response.url,
-        duration: response.duration
-          ? {
-              amount: response.duration.amount,
-              unit: response.duration.unit,
-            }
-          : undefined,
-      };
+      return mapTask(response);
     },
     getTaskById: async (taskId: string): Promise<Task> => {
       if (!taskId) {
@@ -468,39 +434,7 @@ export class Todoist {
         resource: `${resources.tasks}/${taskId}`,
         method: Method.Get,
       });
-      return {
-        id: response.id,
-        content: response.content,
-        description: response.description,
-        projectId: response.project_id,
-        sectionId: response.section_id,
-        parentId: response.parent_id,
-        order: response.order,
-        priority: response.priority,
-        due: response.due
-          ? {
-              date: response.due.date,
-              isRecurring: response.due.is_recurring,
-              datetime: response.due.datetime,
-              string: response.due.string,
-              timezone: response.due.timezone,
-            }
-          : undefined,
-        labels: response.labels || [],
-        assigneeId: response.assignee_id,
-        assignerId: response.assigner_id,
-        commentCount: response.comment_count,
-        isCompleted: response.is_completed,
-        createdAt: response.created_at,
-        creatorId: response.creator_id,
-        url: response.url,
-        duration: response.duration
-          ? {
-              amount: response.duration.amount,
-              unit: response.duration.unit,
-            }
-          : undefined,
-      };
+      return mapTask(response);
     },
     getCompletedTasks: async (request: GetCompletedTasksRequest): Promise<CompletedTask[]> => {
       if (!request.sortBy) {
@@ -535,53 +469,33 @@ export class Todoist {
         note: item.note,
       }));
     },
+    /** Returns every task matching a filter query (all pages), or at most `limit` tasks. */
     getTasksByFilter: async (request: GetTasksByFilterRequest): Promise<Task[]> => {
-      if (!request.filter) {
-        throw new TodoistError('filter is required to getTasksByFilter');
-      }
+      this.validateFilterQuery(request, 'getTasksByFilter');
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages(
+        (cursor, limit) => this.tasks.getTasksByFilterPage({ ...filters, cursor, limit }),
+        maxResults,
+      );
+    },
+    /** Returns one page of tasks matching a filter query. */
+    getTasksByFilterPage: async (request: GetTasksByFilterPageRequest): Promise<Paginated<Task>> => {
+      this.validateFilterQuery(request, 'getTasksByFilterPage');
 
       const response = await this.callTodoistApi({
         resource: `${resources.tasks}/filter`,
         method: Method.Get,
         query: {
-          filter: request.filter,
-          ...(request.lang ? { lang: request.lang } : {}),
-          ...(request.limit ? { limit: request.limit } : {}),
+          query: request.query,
+          lang: request.lang,
+          project_id: request.projectId,
+          section_id: request.sectionId,
+          parent_id: request.parentId,
+          cursor: request.cursor,
+          limit: request.limit,
         },
       });
-      return response.results.map((task: any) => ({
-        id: task.id,
-        content: task.content,
-        description: task.description,
-        projectId: task.project_id,
-        sectionId: task.section_id,
-        parentId: task.parent_id,
-        order: task.order,
-        priority: task.priority,
-        due: task.due
-          ? {
-              date: task.due.date,
-              isRecurring: task.due.is_recurring,
-              datetime: task.due.datetime,
-              string: task.due.string,
-              timezone: task.due.timezone,
-            }
-          : undefined,
-        labels: task.labels || [],
-        assigneeId: task.assignee_id,
-        assignerId: task.assigner_id,
-        commentCount: task.comment_count,
-        isCompleted: task.is_completed,
-        createdAt: task.created_at,
-        creatorId: task.creator_id,
-        url: task.url,
-        duration: task.duration
-          ? {
-              amount: task.duration.amount,
-              unit: task.duration.unit,
-            }
-          : undefined,
-      }));
+      return mapPage(response, mapTask);
     },
     quickAddTask: async (request: QuickAddTaskRequest): Promise<Task> => {
       if (!request.text) {
@@ -598,82 +512,18 @@ export class Todoist {
           ...(request.autoReminder !== undefined ? { auto_reminder: request.autoReminder } : {}),
         },
       });
-      return {
-        id: response.id,
-        content: response.content,
-        description: response.description,
-        projectId: response.project_id,
-        sectionId: response.section_id,
-        parentId: response.parent_id,
-        order: response.order,
-        priority: response.priority,
-        due: response.due
-          ? {
-              date: response.due.date,
-              isRecurring: response.due.is_recurring,
-              datetime: response.due.datetime,
-              string: response.due.string,
-              timezone: response.due.timezone,
-            }
-          : undefined,
-        labels: response.labels || [],
-        assigneeId: response.assignee_id,
-        assignerId: response.assigner_id,
-        commentCount: response.comment_count,
-        isCompleted: response.is_completed,
-        createdAt: response.created_at,
-        creatorId: response.creator_id,
-        url: response.url,
-        duration: response.duration
-          ? {
-              amount: response.duration.amount,
-              unit: response.duration.unit,
-            }
-          : undefined,
-      };
+      return mapTask(response);
     },
-    reopenTask: async (taskId: string): Promise<Task> => {
+    /** Reopens a completed task. The API responds `204 No Content`, so nothing is returned. */
+    reopenTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to reopenTask');
       }
 
-      const response = await this.callTodoistApi({
+      await this.callTodoistApi({
         resource: `${resources.tasks}/${taskId}/reopen`,
         method: Method.Post,
       });
-      return {
-        id: response.id,
-        content: response.content,
-        description: response.description,
-        projectId: response.project_id,
-        sectionId: response.section_id,
-        parentId: response.parent_id,
-        order: response.order,
-        priority: response.priority,
-        due: response.due
-          ? {
-              date: response.due.date,
-              isRecurring: response.due.is_recurring,
-              datetime: response.due.datetime,
-              string: response.due.string,
-              timezone: response.due.timezone,
-            }
-          : undefined,
-        labels: response.labels || [],
-        assigneeId: response.assignee_id,
-        assignerId: response.assigner_id,
-        commentCount: response.comment_count,
-        isCompleted: response.is_completed,
-        createdAt: response.created_at,
-        creatorId: response.creator_id,
-        url: response.url,
-        duration: response.duration
-          ? {
-              amount: response.duration.amount,
-              unit: response.duration.unit,
-            }
-          : undefined,
-      };
     },
     closeTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
@@ -722,39 +572,7 @@ export class Todoist {
           ...(request.durationUnit ? { duration_unit: request.durationUnit } : {}),
         },
       });
-      return {
-        id: response.id,
-        content: response.content,
-        description: response.description,
-        projectId: response.project_id,
-        sectionId: response.section_id,
-        parentId: response.parent_id,
-        order: response.order,
-        priority: response.priority,
-        due: response.due
-          ? {
-              date: response.due.date,
-              isRecurring: response.due.is_recurring,
-              datetime: response.due.datetime,
-              string: response.due.string,
-              timezone: response.due.timezone,
-            }
-          : undefined,
-        labels: response.labels || [],
-        assigneeId: response.assignee_id,
-        assignerId: response.assigner_id,
-        commentCount: response.comment_count,
-        isCompleted: response.is_completed,
-        createdAt: response.created_at,
-        creatorId: response.creator_id,
-        url: response.url,
-        duration: response.duration
-          ? {
-              amount: response.duration.amount,
-              unit: response.duration.unit,
-            }
-          : undefined,
-      };
+      return mapTask(response);
     },
     deleteTask: async (taskId: string): Promise<void> => {
       if (!taskId) {

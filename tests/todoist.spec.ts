@@ -1,5 +1,4 @@
-import { Todoist } from '../index';
-import { TodoistError } from '../types';
+import { Todoist, TodoistError } from '../index';
 
 describe('Todoist Class', () => {
   describe('Constructor', () => {
@@ -11,6 +10,7 @@ describe('Todoist Class', () => {
       expect(todoist.projects).toBeDefined();
       expect(todoist.sections).toBeDefined();
       expect(todoist.tasks).toBeDefined();
+      expect(todoist.labels).toBeDefined();
     });
 
     it('should throw TodoistError when apiKey is missing', () => {
@@ -43,7 +43,9 @@ describe('Todoist Class', () => {
       expect(todoist.projects).toBeDefined();
       expect(typeof todoist.projects.getProjectById).toBe('function');
       expect(typeof todoist.projects.getProjects).toBe('function');
+      expect(typeof todoist.projects.getProjectsPage).toBe('function');
       expect(typeof todoist.projects.getArchivedProjects).toBe('function');
+      expect(typeof todoist.projects.getArchivedProjectsPage).toBe('function');
       expect(typeof todoist.projects.getProjectColaborators).toBe('function');
       expect(typeof todoist.projects.getProjectPermissions).toBe('function');
       expect(typeof todoist.projects.createProject).toBe('function');
@@ -53,13 +55,35 @@ describe('Todoist Class', () => {
     it('should expose sections namespace', () => {
       expect(todoist.sections).toBeDefined();
       expect(typeof todoist.sections.getSections).toBe('function');
+      expect(typeof todoist.sections.getSectionsPage).toBe('function');
       expect(typeof todoist.sections.createSection).toBe('function');
       expect(typeof todoist.sections.getSectionById).toBe('function');
     });
 
     it('should expose tasks namespace', () => {
       expect(todoist.tasks).toBeDefined();
-      expect(typeof todoist.tasks.getTasks).toBe('function');
+      for (const m of [
+        'getTasks',
+        'getTasksPage',
+        'getTasksByFilter',
+        'getTasksByFilterPage',
+        'getTaskById',
+        'createTask',
+        'updateTask',
+        'quickAddTask',
+        'reopenTask',
+        'closeTask',
+        'moveTask',
+        'deleteTask',
+        'getCompletedTasks',
+      ] as const) {
+        expect(typeof todoist.tasks[m]).toBe('function');
+      }
+    });
+
+    it('should expose labels namespace', () => {
+      expect(typeof todoist.labels.getLabels).toBe('function');
+      expect(typeof todoist.labels.getLabelsPage).toBe('function');
     });
   });
 });
