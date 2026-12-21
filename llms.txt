@@ -42,6 +42,17 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getLabels({ limit? }?): Promise<Label[]>`
 - `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
 
+## comments
+
+List and create need exactly one of `taskId` and `projectId`.
+
+- `getComments({ taskId | projectId, limit? }): Promise<Comment[]>`
+- `getCommentsPage({ taskId | projectId, cursor?, limit? }): Promise<Paginated<Comment>>`
+- `getCommentById(commentId): Promise<Comment>`
+- `createComment({ taskId | projectId, content, attachment?, uidsToNotify? }): Promise<Comment>` (`content` has 15,000 characters at most; `uidsToNotify` takes numbers, not strings; `attachment` is `{ fileName, fileUrl, fileType, ... }`)
+- `updateComment({ commentId, content }): Promise<Comment>`
+- `deleteComment(commentId): Promise<void>`
+
 ## tasks
 
 - `getTasks({ projectId?, sectionId?, parentId?, label?, ids?, limit? }?): Promise<Task[]>` (active tasks only)

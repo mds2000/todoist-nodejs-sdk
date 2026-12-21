@@ -1,7 +1,10 @@
 {
   "supported": {
+    "DELETE comments/{comment_id}": "comments.deleteComment",
     "DELETE sections/{section_id}": "sections.deleteSection",
     "DELETE tasks/{task_id}": "tasks.deleteTask",
+    "GET comments": "comments.getComments",
+    "GET comments/{comment_id}": "comments.getCommentById",
     "GET labels": "labels.getLabels",
     "GET projects": "projects.getProjects",
     "GET projects/archived": "projects.getArchivedProjects",
@@ -15,6 +18,8 @@
     "GET tasks/completed/by_due_date": "tasks.getCompletedTasks",
     "GET tasks/filter": "tasks.getTasksByFilter",
     "GET tasks/{task_id}": "tasks.getTaskById",
+    "POST comments": "comments.createComment",
+    "POST comments/{comment_id}": "comments.updateComment",
     "POST projects": "projects.createProject",
     "POST projects/{project_id}": "projects.updateProject",
     "POST sections": "sections.createSection",
@@ -27,7 +32,6 @@
     "POST tasks/{task_id}/reopen": "tasks.reopenTask"
   },
   "tracked": {
-    "DELETE comments/{comment_id}": 22,
     "DELETE filters/{filter_id}": 32,
     "DELETE folders/{folder_id}": 33,
     "DELETE labels/{label_id}": 21,
@@ -35,8 +39,6 @@
     "DELETE reminders/{reminder_id}": 25,
     "DELETE uploads": 27,
     "GET activities": 30,
-    "GET comments": 22,
-    "GET comments/{comment_id}": 22,
     "GET folders": 33,
     "GET folders/{folder_id}": 33,
     "GET labels/search": 26,
@@ -51,8 +53,6 @@
     "GET user": 24,
     "GET workspaces": 33,
     "GET workspaces/{workspace_id}": 33,
-    "POST comments": 22,
-    "POST comments/{comment_id}": 22,
     "POST folders": 33,
     "POST folders/{folder_id}": 33,
     "POST labels": 21,

@@ -1,4 +1,5 @@
 // Everything exported from this folder is public API: index.ts re-exports it.
+export * from './comments';
 export * from './common';
 export * from './labels';
 export * from './projects';

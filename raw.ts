@@ -24,6 +24,20 @@ export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
 export type RawSection = Schemas['SectionOrderKeyView'];
 export type RawLabel = Schemas['LabelOrderKeyRestView'];
+export type RawComment = Schemas['NoteSyncView'];
+
+type RawThumbnail = [url: string, width: number, height: number];
+
+/** The spec types comment attachments as a free-form object. These are the fields that the uploads endpoint and the guide document. */
+export type RawFileAttachment = {
+  [Key in keyof Omit<Schemas['UploadResult'], 'upload_state'>]?: Schemas['UploadResult'][Key] | null;
+} & {
+  upload_state?: string | null;
+  tn_l?: RawThumbnail | null;
+  tn_m?: RawThumbnail | null;
+  tn_s?: RawThumbnail | null;
+  file_duration?: number | null;
+};
 
 /** Standard cursor-paginated response. */
 export interface RawPage<T> {
