@@ -17,8 +17,8 @@ npm install todoist-nodejs-sdk
 
 ### 1. Get Your API Token
 
-1. Go to [Todoist Settings](https://todoist.com/prefs/integrations)
-2. Scroll down to "API token" and copy your token
+1. Open the [Developer tab of the Todoist settings](https://app.todoist.com/app/settings/integrations/developer)
+2. Copy your API token
 
 ### 2. Basic Usage
 
@@ -273,6 +273,33 @@ try {
   }
 }
 ```
+
+### Rate Limits
+
+When Todoist rate-limits a request, the SDK throws a `TodoistError` with `status` 429 and, when the API provides it, `retryAfter` in seconds. It does not retry for you:
+
+```typescript
+const withRetry = async <T>(call: () => Promise<T>, maxRetries = 3): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      const rateLimited = error instanceof TodoistError && error.status === 429;
+      if (!rateLimited || attempt >= maxRetries) throw error;
+      const seconds = error.retryAfter ?? 2 ** attempt;
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    }
+  }
+};
+
+const tasks = await withRetry(() => todoist.tasks.getTasks());
+```
+
+- Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
+- List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
+- Other limits: 1 MiB per request body and 15 seconds of processing per request.
+
+See [Request limits](https://developer.todoist.com/api/v1/request-limits.md) in the Todoist documentation for the current values.
 
 ## API Reference
 

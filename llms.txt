@@ -78,6 +78,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 Every failure throws `TodoistError`, with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.
 
+Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync`, which this SDK does not use, so do not assume a number for these methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
+
 ## Links
 
 - Full documentation: https://github.com/mds2000/todoist-nodejs-sdk#readme
