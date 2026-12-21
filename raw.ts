@@ -42,6 +42,9 @@ export type RawFileAttachment = {
   file_duration?: number | null;
 };
 
+export type RawReminder = Schemas['NotificationSyncView'];
+export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
+
 /** Standard cursor-paginated response. */
 export interface RawPage<T> {
   results: T[];

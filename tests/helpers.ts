@@ -213,3 +213,15 @@ export const rawComment = (overrides: Record<string, unknown> = {}) => ({
   attribution: {},
   ...overrides,
 });
+
+export const rawReminder = (overrides: Record<string, unknown> = {}) => ({
+  id: '6XGgmFQrx44wfGHr',
+  item_id: '6XGgmFVcrG5RRjVr',
+  notify_uid: '1234567',
+  is_deleted: false,
+  is_urgent: false,
+  type: 'relative',
+  minute_offset: 30,
+  due: null,
+  ...overrides,
+});

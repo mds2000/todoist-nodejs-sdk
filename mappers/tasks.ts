@@ -2,7 +2,7 @@ import type { CompletedTask, Deadline, Due, Duration, Task } from '../types';
 import type { RawTask } from '../raw';
 import { nullable } from './common';
 
-const mapDue = (due: any): Due | null => {
+export const mapDue = (due: any): Due | null => {
   if (!due) return null;
   const mapped: Due = {
     date: due.date,
