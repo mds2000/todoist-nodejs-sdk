@@ -17,8 +17,8 @@ npm install todoist-nodejs-sdk
 
 ### 1. Get Your API Token
 
-1. Go to [Todoist Settings](https://todoist.com/prefs/integrations)
-2. Scroll down to "API token" and copy your token
+1. Open the [Developer tab of the Todoist settings](https://app.todoist.com/app/settings/integrations/developer)
+2. Copy your API token
 
 ### 2. Basic Usage
 
@@ -52,12 +52,22 @@ for (const task of today) {
 }
 ```
 
+### Authenticated user
+
+```typescript
+// Check a token and get your own user ID
+const user = await todoist.user.getUser();
+console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
+```
+
+`getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -83,6 +93,48 @@ const labels = await todoist.labels.getLabels();
 
 // Or one page at a time
 const { results, nextCursor } = await todoist.labels.getLabelsPage({ limit: 50 });
+
+// Get a specific label
+const label = await todoist.labels.getLabelById('label-id');
+
+// Create a label
+const newLabel = await todoist.labels.createLabel({
+  name: 'errands',
+  color: 'berry_red',
+  isFavorite: true,
+});
+
+// Update a label (only the fields you pass change)
+const updatedLabel = await todoist.labels.updateLabel({
+  labelId: 'label-id',
+  isFavorite: false,
+});
+
+// Delete a label (also removes it from every task)
+await todoist.labels.deleteLabel('label-id');
+```
+
+### Comments
+
+```typescript
+// Every comment of a task (or of a project, with projectId instead of taskId)
+const comments = await todoist.comments.getComments({ taskId: 'task-id' });
+
+// Add a comment. Pass exactly one of taskId and projectId
+const comment = await todoist.comments.createComment({
+  taskId: 'task-id',
+  content: 'The agenda is **ready**',
+  attachment: {
+    fileName: 'agenda.pdf',
+    fileType: 'application/pdf',
+    fileUrl: 'https://example.com/agenda.pdf',
+  },
+});
+
+// Get, edit and delete a comment
+const sameComment = await todoist.comments.getCommentById(comment.id);
+await todoist.comments.updateComment({ commentId: comment.id, content: 'The agenda has changed' });
+await todoist.comments.deleteComment(comment.id);
 ```
 
 ### Project Management
@@ -110,6 +162,13 @@ const updatedProject = await todoist.projects.updateProject({
   isFavorite: false,
 });
 
+// Archive a project, and make it active again
+const archivedProject = await todoist.projects.archiveProject('project-id');
+const activeProject = await todoist.projects.unarchiveProject('project-id');
+
+// Delete a project and all of its sections and tasks
+await todoist.projects.deleteProject('project-id');
+
 // Get project collaborators
 const collaborators = await todoist.projects.getProjectColaborators({
   projectId: 'project-id',
@@ -117,6 +176,22 @@ const collaborators = await todoist.projects.getProjectColaborators({
 
 // Get project permissions
 const permissions = await todoist.projects.getProjectPermissions();
+```
+
+### Sections
+
+```typescript
+// Get every active section in a project
+const sections = await todoist.sections.getSections({ projectId: 'project-id' });
+
+// Archive a section
+const archivedSection = await todoist.sections.archiveSection('section-id');
+
+// Get every archived section in a project, most recently archived first
+const archivedSections = await todoist.sections.getArchivedSections({ projectId: 'project-id' });
+
+// Make an archived section active again
+const activeSection = await todoist.sections.unarchiveSection('section-id');
 ```
 
 ### Task Management
@@ -254,6 +329,33 @@ try {
 }
 ```
 
+### Rate Limits
+
+When Todoist rate-limits a request, the SDK throws a `TodoistError` with `status` 429 and, when the API provides it, `retryAfter` in seconds. It does not retry for you:
+
+```typescript
+const withRetry = async <T>(call: () => Promise<T>, maxRetries = 3): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      const rateLimited = error instanceof TodoistError && error.status === 429;
+      if (!rateLimited || attempt >= maxRetries) throw error;
+      const seconds = error.retryAfter ?? 2 ** attempt;
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    }
+  }
+};
+
+const tasks = await withRetry(() => todoist.tasks.getTasks());
+```
+
+- Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
+- List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
+- Other limits: 1 MiB per request body and 15 seconds of processing per request.
+
+See [Request limits](https://developer.todoist.com/api/v1/request-limits.md) in the Todoist documentation for the current values.
+
 ## API Reference
 
 ### Todoist Class
@@ -268,6 +370,10 @@ new Todoist({ apiKey: string });
 
 #### Methods
 
+##### User
+
+- `getUser(): Promise<User>`
+
 ##### Projects
 
 - `getProjects(request?: { limit? }): Promise<Project[]>`
@@ -279,20 +385,40 @@ new Todoist({ apiKey: string });
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
+- `archiveProject(projectId: string): Promise<Project>`
+- `unarchiveProject(projectId: string): Promise<Project>`
+- `deleteProject(projectId: string): Promise<void>`
 
 ##### Sections
 
 - `getSections(request?: { projectId?, limit? }): Promise<Section[]>`
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
+- `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
+- `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
+- `archiveSection(sectionId: string): Promise<Section>`
+- `unarchiveSection(sectionId: string): Promise<Section>`
 - `deleteSection(sectionId: string): Promise<void>`
 
 ##### Labels
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `getLabelById(labelId: string): Promise<Label>`
+- `createLabel(request: CreateLabelRequest): Promise<Label>`
+- `updateLabel(request: UpdateLabelRequest): Promise<Label>`
+- `deleteLabel(labelId: string): Promise<void>`
+
+##### Comments
+
+- `getComments(request: { taskId | projectId, limit? }): Promise<Comment[]>`
+- `getCommentsPage(request: { taskId | projectId, cursor?, limit? }): Promise<Paginated<Comment>>`
+- `getCommentById(commentId: string): Promise<Comment>`
+- `createComment(request: CreateCommentRequest): Promise<Comment>`
+- `updateComment(request: UpdateCommentRequest): Promise<Comment>`
+- `deleteComment(commentId: string): Promise<void>`
 
 ##### Tasks
 
@@ -335,6 +461,8 @@ import {
   type Project,
   type Section,
   type Label,
+  type Comment,
+  type User,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,

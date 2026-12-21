@@ -30,6 +30,65 @@ export const errorResponse = (status: number, body: unknown, headers: Record<str
 /** Returns the URL (as URL object) of the n-th fetch call. */
 export const calledUrl = (mockFetch: jest.Mock, n = 0): URL => new URL(mockFetch.mock.calls[n][0]);
 
+export const rawUser = (overrides: Record<string, unknown> = {}) => ({
+  id: '1234567',
+  email: 'user@example.com',
+  full_name: 'Example User',
+  has_password: true,
+  verification_status: 'verified',
+  mfa_enabled: false,
+  token: 'fake-token',
+  is_premium: true,
+  premium_status: 'current_personal_plan',
+  premium_until: '2025-12-31T23:59:59Z',
+  free_trial_expires_at: '2025-03-01T00:00:00Z',
+  has_started_a_trial: true,
+  joined_at: '2025-01-15T10:30:00Z',
+  is_deleted: false,
+  deleted_at: null,
+  business_account_id: '7654321',
+  date_format: 1,
+  time_format: 1,
+  sort_order: 0,
+  theme_id: '6',
+  theme_appearance: 'system',
+  start_day: 1,
+  weekend_start_day: 6,
+  next_week: 2,
+  auto_reminder: 30,
+  urgent_reminder_device: null,
+  status: null,
+  start_page: 'inbox',
+  inbox_project_id: '6XGgm6PHrGgMpCFX',
+  lang: 'en',
+  tz_info: { timezone: 'Europe/Madrid', gmt_string: '+02:00', hours: 2, minutes: 0, is_dst: 1 },
+  karma: 1024,
+  karma_trend: 'up',
+  daily_goal: 5,
+  weekly_goal: 25,
+  days_off: [6, 7],
+  is_celebrations_enabled: true,
+  completed_count: 42,
+  completed_today: 3,
+  share_limit: 5,
+  features: { webhooks: true },
+  feature_identifier: '1234567',
+  joinable_workspace: null,
+  onboarding_completed: true,
+  onboarding_initiated: true,
+  onboarding_started: true,
+  activated_user: true,
+  has_magic_number: false,
+  capture_sessions_usage: { current_count: 3, limit: 10, remaining: 7, reset_date: '2026-10-01T00:00:00+00:00' },
+  image_id: 'abc123',
+  avatar_big: 'https://example.com/avatar_big.jpg',
+  avatar_medium: 'https://example.com/avatar_medium.jpg',
+  avatar_s640: 'https://example.com/avatar_s640.jpg',
+  avatar_small: 'https://example.com/avatar_small.jpg',
+  websocket_url: 'wss://ws.example.com/ws?token=fake-token',
+  ...overrides,
+});
+
 export const rawTask = (overrides: Record<string, unknown> = {}) => ({
   user_id: '2671355',
   id: '6X7rM8997g3RQmvh',
@@ -124,12 +183,34 @@ export const rawSection = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** `GET sections/archived` response. The API omits `next_cursor` on the last page. */
+export const rawArchivedSectionsPage = (sections: unknown[], next_cursor?: string) => ({
+  sections,
+  completed_info: [{ section_id: '3Ty8VQXxpwv28PK3', completed_items: 7 }],
+  total: 3,
+  has_more: next_cursor !== undefined,
+  ...(next_cursor !== undefined ? { next_cursor } : {}),
+});
+
 export const rawLabel = (overrides: Record<string, unknown> = {}) => ({
   id: '2156154810',
   name: 'work',
   color: 'berry_red',
   order_key: 'a0',
   is_favorite: true,
+  ...overrides,
+});
+
+export const rawComment = (overrides: Record<string, unknown> = {}) => ({
+  id: '6XGgmFQrx44wfGHr',
+  posted_uid: '1234567',
+  content: 'Looks good to me.',
+  file_attachment: null,
+  uids_to_notify: ['1234567'],
+  is_deleted: false,
+  posted_at: '2025-01-15T10:30:00Z',
+  reactions: { '👍': ['1234567'] },
+  attribution: {},
   ...overrides,
 });
 

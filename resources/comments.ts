@@ -1,0 +1,119 @@
+import { HttpClient, Method, resources } from '../http';
+import { mapComment, toRawFileAttachment } from '../mappers/comments';
+import { mapPage } from '../mappers/common';
+import { collectAllPages } from '../pagination';
+import type { BodyKeys, JsonResponse, RawComment, RawPage } from '../raw';
+import {
+  TodoistError,
+  type Comment,
+  type CommentParent,
+  type CreateCommentRequest,
+  type GetCommentsPageRequest,
+  type GetCommentsRequest,
+  type Paginated,
+  type UpdateCommentRequest,
+} from '../types';
+
+const validateParent = (request: CommentParent | undefined, method: string): void => {
+  const given = [request?.taskId, request?.projectId].filter((id) => id !== undefined && id !== null);
+  if (given.length !== 1 || !given[0]) {
+    throw new TodoistError(`exactly one of taskId or projectId is required to ${method}`);
+  }
+};
+
+export const createCommentsResource = (http: HttpClient) => {
+  const comments = {
+    /**
+     * Returns every comment of a task or a project (all pages), or at most `limit` comments.
+     * Needs exactly one of `taskId` and `projectId`.
+     */
+    getComments: async (request: GetCommentsRequest): Promise<Comment[]> => {
+      validateParent(request, 'getComments');
+      const { limit: maxResults, ...parent } = request;
+      return collectAllPages((cursor, limit) => comments.getCommentsPage({ ...parent, cursor, limit }), maxResults);
+    },
+    /** Returns one page of comments of a task or a project. Needs exactly one of `taskId` and `projectId`. */
+    getCommentsPage: async (request: GetCommentsPageRequest): Promise<Paginated<Comment>> => {
+      validateParent(request, 'getCommentsPage');
+
+      const response = await http.callTodoistApi<RawPage<RawComment>>({
+        resource: resources.comments,
+        method: Method.Get,
+        query: {
+          task_id: request.taskId,
+          project_id: request.projectId,
+          cursor: request.cursor,
+          limit: request.limit,
+        },
+      });
+      return mapPage(response, mapComment);
+    },
+    /** Returns one comment. Throws `TodoistError` with `status` 404 when it does not exist. */
+    getCommentById: async (commentId: string): Promise<Comment> => {
+      if (!commentId) {
+        throw new TodoistError('commentId is required to getCommentById');
+      }
+
+      const response = await http.callTodoistApi<RawComment>({
+        resource: `${resources.comments}/${commentId}`,
+        method: Method.Get,
+      });
+      return mapComment(response);
+    },
+    /** Adds a comment to a task or a project and returns it. Needs exactly one of `taskId` and `projectId`. */
+    createComment: async (request: CreateCommentRequest): Promise<Comment> => {
+      validateParent(request, 'createComment');
+      if (!request.content) {
+        throw new TodoistError('content is required to createComment');
+      }
+
+      const response = await http.callTodoistApi<RawComment>({
+        resource: resources.comments,
+        method: Method.Post,
+        // `undefined` fields are omitted when the body is serialized.
+        body: {
+          content: request.content,
+          task_id: request.taskId,
+          project_id: request.projectId,
+          attachment: request.attachment && toRawFileAttachment(request.attachment),
+          uids_to_notify: request.uidsToNotify,
+        } satisfies BodyKeys<'create_comment_api_v1_comments_post'>,
+      });
+      return mapComment(response);
+    },
+    /** Replaces the text of a comment and returns it. Throws `TodoistError` if the API reports that nothing changed. */
+    updateComment: async (request: UpdateCommentRequest): Promise<Comment> => {
+      if (!request.commentId) {
+        throw new TodoistError('commentId is required to updateComment');
+      }
+      if (!request.content) {
+        throw new TodoistError('content is required to updateComment');
+      }
+
+      const response = await http.callTodoistApi<JsonResponse<'update_comment_api_v1_comments__comment_id__post'>>({
+        resource: `${resources.comments}/${request.commentId}`,
+        method: Method.Post,
+        body: {
+          content: request.content,
+        } satisfies BodyKeys<'update_comment_api_v1_comments__comment_id__post'>,
+      });
+      // The API skips the update when `content` is empty. That is rejected above, so `null` is not expected here.
+      if (response === null) {
+        throw new TodoistError('Todoist did not update the comment');
+      }
+      return mapComment(response);
+    },
+    /** Deletes a comment. */
+    deleteComment: async (commentId: string): Promise<void> => {
+      if (!commentId) {
+        throw new TodoistError('commentId is required to deleteComment');
+      }
+
+      await http.callTodoistApi({
+        resource: `${resources.comments}/${commentId}`,
+        method: Method.Delete,
+      });
+    },
+  };
+  return comments;
+};

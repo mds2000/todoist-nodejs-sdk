@@ -1,25 +1,31 @@
 import { HttpClient } from './http';
+import { createCommentsResource } from './resources/comments';
 import { createLabelsResource } from './resources/labels';
 import { createProjectsResource } from './resources/projects';
 import { createRemindersResource } from './resources/reminders';
 import { createSectionsResource } from './resources/sections';
 import { createTasksResource } from './resources/tasks';
+import { createUserResource } from './resources/user';
 import type { TodoistArgs } from './types';
 
 export * from './types';
 
 export class Todoist {
+  public readonly user: ReturnType<typeof createUserResource>;
   public readonly projects: ReturnType<typeof createProjectsResource>;
   public readonly sections: ReturnType<typeof createSectionsResource>;
   public readonly labels: ReturnType<typeof createLabelsResource>;
+  public readonly comments: ReturnType<typeof createCommentsResource>;
   public readonly tasks: ReturnType<typeof createTasksResource>;
   public readonly reminders: ReturnType<typeof createRemindersResource>;
 
   constructor(args: TodoistArgs) {
     const http = new HttpClient(args);
+    this.user = createUserResource(http);
     this.projects = createProjectsResource(http);
     this.sections = createSectionsResource(http);
     this.labels = createLabelsResource(http);
+    this.comments = createCommentsResource(http);
     this.tasks = createTasksResource(http);
     this.reminders = createRemindersResource(http);
   }

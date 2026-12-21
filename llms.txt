@@ -16,6 +16,10 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - Nullable fields are `null`, not `undefined`.
 - Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
 
+## user
+
+- `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+
 ## projects
 
 - `getProjects({ limit? }?): Promise<Project[]>`
@@ -27,20 +31,42 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
 - `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
+- `archiveProject(projectId): Promise<Project>` (a personal project is archived only for the caller; a workspace project, for every workspace user)
+- `unarchiveProject(projectId): Promise<Project>`
+- `deleteProject(projectId): Promise<void>` (also deletes its sections and tasks)
 
 ## sections
 
 - `getSections({ projectId?, limit? }?): Promise<Section[]>`
 - `getSectionsPage({ projectId?, cursor?, limit? }?): Promise<Paginated<Section>>`
+- `getArchivedSections({ projectId, limit? }): Promise<Section[]>` (most recently archived first)
+- `getArchivedSectionsPage({ projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getSectionById(sectionId): Promise<Section>`
 - `createSection({ name, projectId, order? }): Promise<Section>`
 - `updateSection({ sectionId, name }): Promise<Section>`
+- `archiveSection(sectionId): Promise<Section>`
+- `unarchiveSection(sectionId): Promise<Section>`
 - `deleteSection(sectionId): Promise<void>` (also deletes its tasks)
 
 ## labels
 
 - `getLabels({ limit? }?): Promise<Label[]>`
 - `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
+- `getLabelById(labelId): Promise<Label>`
+- `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
+- `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
+- `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
+
+## comments
+
+List and create need exactly one of `taskId` and `projectId`.
+
+- `getComments({ taskId | projectId, limit? }): Promise<Comment[]>`
+- `getCommentsPage({ taskId | projectId, cursor?, limit? }): Promise<Paginated<Comment>>`
+- `getCommentById(commentId): Promise<Comment>`
+- `createComment({ taskId | projectId, content, attachment?, uidsToNotify? }): Promise<Comment>` (`content` has 15,000 characters at most; `uidsToNotify` takes numbers, not strings; `attachment` is `{ fileName, fileUrl, fileType, ... }`)
+- `updateComment({ commentId, content }): Promise<Comment>`
+- `deleteComment(commentId): Promise<void>`
 
 ## tasks
 
@@ -74,6 +100,8 @@ Availability depends on the user plan: a reminder it does not allow fails with `
 ## Errors
 
 Every failure throws `TodoistError`, with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.
+
+Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync`, which this SDK does not use, so do not assume a number for these methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
 
 ## Links
 
