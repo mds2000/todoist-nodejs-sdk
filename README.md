@@ -17,8 +17,8 @@ npm install todoist-nodejs-sdk
 
 ### 1. Get Your API Token
 
-1. Go to [Todoist Settings](https://todoist.com/prefs/integrations)
-2. Scroll down to "API token" and copy your token
+1. Open the [Developer tab of the Todoist settings](https://app.todoist.com/app/settings/integrations/developer)
+2. Copy your API token
 
 ### 2. Basic Usage
 
