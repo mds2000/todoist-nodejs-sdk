@@ -64,7 +64,7 @@ export class HttpClient {
     }
   }
 
-  async callTodoistApi({ resource, method, body, query }: TodoistCallArgs): Promise<any> {
+  async callTodoistApi<T = any>({ resource, method, body, query }: TodoistCallArgs): Promise<T> {
     let url = `${todoistApiUrl}${resource}`;
     if (query) {
       const params = new URLSearchParams();
@@ -92,7 +92,7 @@ export class HttpClient {
 
     // Handle 204 No Content responses (e.g., DELETE, close, reopen)
     if (response.status === 204) {
-      return;
+      return undefined as T;
     }
 
     let responseJson: any;

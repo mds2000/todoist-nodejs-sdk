@@ -1,7 +1,8 @@
 import type { Project } from '../types';
+import type { RawProject } from '../raw';
 import { nullable } from './common';
 
-export const mapProject = (p: any): Project => {
+export const mapProject = (p: RawProject): Project => {
   const project: Project = {
     id: p.id,
     name: p.name,
@@ -19,7 +20,7 @@ export const mapProject = (p: any): Project => {
     isShared: Boolean(p.is_shared),
     canAssignTasks: Boolean(p.can_assign_tasks),
     canComment: Boolean(p.can_comment),
-    inboxProject: Boolean(p.inbox_project),
+    inboxProject: 'inbox_project' in p && Boolean(p.inbox_project),
     creatorUid: nullable(p.creator_uid),
     role: nullable(p.role),
     parentId: nullable(p.parent_id),
@@ -27,7 +28,7 @@ export const mapProject = (p: any): Project => {
     createdAt: nullable(p.created_at),
     updatedAt: nullable(p.updated_at),
   };
-  if (p.workspace_id !== undefined) {
+  if ('workspace_id' in p) {
     project.workspaceId = p.workspace_id;
     project.folderId = nullable(p.folder_id);
     project.collaboratorRoleDefault = p.collaborator_role_default;

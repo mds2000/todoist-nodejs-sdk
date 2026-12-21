@@ -31,7 +31,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "llms.txt"
   ],
   "scripts": {
     "start": "npx tsx example.ts",
@@ -41,12 +42,18 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "add-version": "npx changeset"
+    "add-version": "npx changeset",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "api:types": "openapi-typescript https://developer.todoist.com/openapi.json -o generated/todoist-api.ts",
+    "api:drift": "node scripts/api-drift.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.7",
     "@types/jest": "^29.5.14",
     "jest": "^29.7.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.2.5",
     "ts-node": "^10.9.2",
     "tsdown": "^0.15.7",

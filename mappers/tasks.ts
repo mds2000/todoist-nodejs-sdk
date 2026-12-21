@@ -1,4 +1,5 @@
 import type { Deadline, Due, Duration, Task } from '../types';
+import type { RawTask } from '../raw';
 import { nullable } from './common';
 
 const mapDue = (due: any): Due | null => {
@@ -19,7 +20,7 @@ const mapDeadline = (deadline: any): Deadline | null =>
 const mapDuration = (duration: any): Duration | null =>
   duration ? { amount: Number(duration.amount), unit: duration.unit } : null;
 
-export const mapTask = (t: any): Task => ({
+export const mapTask = (t: RawTask): Task => ({
   id: t.id,
   userId: t.user_id,
   projectId: t.project_id,

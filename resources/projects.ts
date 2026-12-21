@@ -2,6 +2,7 @@ import { HttpClient, Method, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapProject } from '../mappers/projects';
 import { collectAllPages } from '../pagination';
+import type { RawPage, RawProject } from '../raw';
 import {
   TodoistError,
   type CreateProjectRequest,
@@ -19,12 +20,13 @@ import {
 
 export const createProjectsResource = (http: HttpClient) => {
   const projects = {
+    /** Returns one project. Throws `TodoistError` with `status` 404 when it does not exist. */
     getProjectById: async (projectId: string): Promise<Project> => {
       if (!projectId) {
         throw new TodoistError('projectId is required to getProjectById');
       }
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawProject>({
         resource: `${resources.projects}/${projectId}`,
         method: Method.Get,
       });
@@ -35,7 +37,7 @@ export const createProjectsResource = (http: HttpClient) => {
       collectAllPages((cursor, limit) => projects.getProjectsPage({ cursor, limit }), request.limit),
     /** Returns one page of projects. Pass `nextCursor` back as `cursor` to get the next one. */
     getProjectsPage: async (request: GetProjectsPageRequest = {}): Promise<Paginated<Project>> => {
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawPage<RawProject>>({
         resource: resources.projects,
         method: Method.Get,
         query: { cursor: request.cursor, limit: request.limit },
@@ -47,13 +49,14 @@ export const createProjectsResource = (http: HttpClient) => {
       collectAllPages((cursor, limit) => projects.getArchivedProjectsPage({ cursor, limit }), request.limit),
     /** Returns one page of archived projects. */
     getArchivedProjectsPage: async (request: GetArchivedProjectsPageRequest = {}): Promise<Paginated<Project>> => {
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawPage<RawProject>>({
         resource: `${resources.projects}/archived`,
         method: Method.Get,
         query: { cursor: request.cursor, limit: request.limit },
       });
       return mapPage(response, mapProject);
     },
+    /** Returns the first page of collaborators of a project (50 by default, 200 at most with `limit`). */
     getProjectColaborators: async (request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]> => {
       if (!request.projectId) {
         throw new TodoistError('projectId is required to getProjectColaborators');
@@ -73,6 +76,7 @@ export const createProjectsResource = (http: HttpClient) => {
         email: c.email,
       }));
     },
+    /** Returns the available collaborator roles and the actions each one allows. */
     getProjectPermissions: async (): Promise<ProjectPermissions> => {
       const response = await http.callTodoistApi({
         resource: `${resources.projects}/permissions`,
@@ -89,20 +93,22 @@ export const createProjectsResource = (http: HttpClient) => {
         })),
       };
     },
+    /** Creates a project and returns it. */
     createProject: async (request: CreateProjectRequest): Promise<Project> => {
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawProject>({
         resource: resources.projects,
         method: Method.Post,
         body: request,
       });
       return mapProject(response);
     },
+    /** Updates a project and returns it. Omitted fields keep their value. */
     updateProject: async (request: UpdateProjectRequest): Promise<Project> => {
       if (!request.projectId) {
         throw new TodoistError('projectId is required to updateProject');
       }
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawProject>({
         resource: `${resources.projects}/${request.projectId}`,
         method: Method.Post,
         body: {

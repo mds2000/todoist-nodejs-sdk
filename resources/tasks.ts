@@ -2,6 +2,7 @@ import { HttpClient, Method, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapTask } from '../mappers/tasks';
 import { collectAllPages } from '../pagination';
+import type { RawPage, RawTask } from '../raw';
 import {
   TodoistError,
   type CompletedTask,
@@ -34,7 +35,7 @@ export const createTasksResource = (http: HttpClient) => {
       collectAllPages((cursor, limit) => tasks.getTasksPage({ ...filters, cursor, limit }), maxResults),
     /** Returns one page of tasks. */
     getTasksPage: async (request: GetTasksPageRequest = {}): Promise<Paginated<Task>> => {
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawPage<RawTask>>({
         resource: resources.tasks,
         method: Method.Get,
         query: {
@@ -49,12 +50,13 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapPage(response, mapTask);
     },
+    /** Creates a task from explicit fields and returns it. To parse dates, projects or labels from text, use `quickAddTask`. */
     createTask: async (request: CreateTaskRequest): Promise<Task> => {
       if (!request.content) {
         throw new TodoistError('content is required to createTask');
       }
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawTask>({
         resource: resources.tasks,
         method: Method.Post,
         body: {
@@ -77,17 +79,22 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapTask(response);
     },
+    /** Returns one active task. Completed tasks are not returned by this endpoint. */
     getTaskById: async (taskId: string): Promise<Task> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to getTaskById');
       }
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawTask>({
         resource: `${resources.tasks}/${taskId}`,
         method: Method.Get,
       });
       return mapTask(response);
     },
+    /**
+     * Returns one page of completed tasks (50 by default). The API requires `since` and `until`, at most
+     * 3 months apart with `completionDate` and 6 weeks apart with `dueDate`.
+     */
     getCompletedTasks: async (request: GetCompletedTasksRequest): Promise<CompletedTask[]> => {
       if (!request.sortBy) {
         throw new TodoistError('sortBy is required to getCompletedTasks');
@@ -131,7 +138,7 @@ export const createTasksResource = (http: HttpClient) => {
     getTasksByFilterPage: async (request: GetTasksByFilterPageRequest): Promise<Paginated<Task>> => {
       validateFilterQuery(request, 'getTasksByFilterPage');
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawPage<RawTask>>({
         resource: `${resources.tasks}/filter`,
         method: Method.Get,
         query: {
@@ -146,12 +153,13 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapPage(response, mapTask);
     },
+    /** Creates a task from natural language, e.g. `"Call Ana tomorrow at 5pm #Work @phone p1"`. */
     quickAddTask: async (request: QuickAddTaskRequest): Promise<Task> => {
       if (!request.text) {
         throw new TodoistError('text is required to quickAddTask');
       }
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawTask>({
         resource: `${resources.tasks}/quick`,
         method: Method.Post,
         body: {
@@ -174,6 +182,7 @@ export const createTasksResource = (http: HttpClient) => {
         method: Method.Post,
       });
     },
+    /** Completes a task and its subtasks. A recurring task moves to its next occurrence instead. */
     closeTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to closeTask');
@@ -184,6 +193,7 @@ export const createTasksResource = (http: HttpClient) => {
         method: Method.Post,
       });
     },
+    /** Moves a task to another project, section or parent task. */
     moveTask: async (request: MoveTaskRequest): Promise<void> => {
       if (!request.taskId) {
         throw new TodoistError('taskId is required to moveTask');
@@ -199,12 +209,13 @@ export const createTasksResource = (http: HttpClient) => {
         },
       });
     },
+    /** Updates a task and returns it. Omitted fields keep their value; `labels` replaces the whole list. */
     updateTask: async (request: UpdateTaskRequest): Promise<Task> => {
       if (!request.taskId) {
         throw new TodoistError('taskId is required to updateTask');
       }
 
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<RawTask>({
         resource: `${resources.tasks}/${request.taskId}`,
         method: Method.Post,
         body: {
@@ -223,6 +234,7 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapTask(response);
     },
+    /** Deletes a task and all of its subtasks. */
     deleteTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to deleteTask');

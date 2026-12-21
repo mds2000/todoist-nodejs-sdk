@@ -1,7 +1,8 @@
 import type { Section } from '../types';
+import type { RawSection } from '../raw';
 import { nullable } from './common';
 
-export const mapSection = (s: any): Section => ({
+export const mapSection = (s: RawSection): Section => ({
   id: s.id,
   userId: s.user_id,
   projectId: s.project_id,
