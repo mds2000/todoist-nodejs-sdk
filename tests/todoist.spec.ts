@@ -1,5 +1,4 @@
-import { Todoist } from '../index';
-import { TodoistError } from '../types';
+import { Todoist, TodoistError } from '../index';
 
 describe('Todoist Class', () => {
   describe('Constructor', () => {
@@ -11,6 +10,7 @@ describe('Todoist Class', () => {
       expect(todoist.projects).toBeDefined();
       expect(todoist.sections).toBeDefined();
       expect(todoist.tasks).toBeDefined();
+      expect(todoist.labels).toBeDefined();
     });
 
     it('should throw TodoistError when apiKey is missing', () => {
@@ -59,7 +59,28 @@ describe('Todoist Class', () => {
 
     it('should expose tasks namespace', () => {
       expect(todoist.tasks).toBeDefined();
-      expect(typeof todoist.tasks.getTasks).toBe('function');
+      for (const m of [
+        'getTasks',
+        'getAllTasks',
+        'getTasksByFilter',
+        'getAllTasksByFilter',
+        'getTaskById',
+        'createTask',
+        'updateTask',
+        'quickAddTask',
+        'reopenTask',
+        'closeTask',
+        'moveTask',
+        'deleteTask',
+        'getCompletedTasks',
+      ] as const) {
+        expect(typeof todoist.tasks[m]).toBe('function');
+      }
+    });
+
+    it('should expose labels namespace', () => {
+      expect(typeof todoist.labels.getLabels).toBe('function');
+      expect(typeof todoist.labels.getAllLabels).toBe('function');
     });
   });
 });
