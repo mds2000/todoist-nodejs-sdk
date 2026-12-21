@@ -52,6 +52,16 @@ for (const task of today) {
 }
 ```
 
+### Authenticated user
+
+```typescript
+// Check a token and get your own user ID
+const user = await todoist.user.getUser();
+console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
+```
+
+`getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
@@ -278,6 +288,10 @@ new Todoist({ apiKey: string });
 
 #### Methods
 
+##### User
+
+- `getUser(): Promise<User>`
+
 ##### Projects
 
 - `getProjects(request?: { limit? }): Promise<Project[]>`
@@ -347,6 +361,7 @@ import {
   type Project,
   type Section,
   type Label,
+  type User,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,

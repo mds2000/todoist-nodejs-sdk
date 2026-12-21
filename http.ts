@@ -11,6 +11,7 @@ export const resources = {
   reminders: 'reminders',
   events: 'events',
   comments: 'comments',
+  user: 'user',
 };
 
 export enum Method {

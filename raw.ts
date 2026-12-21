@@ -20,6 +20,7 @@ export type BodyKeys<Id extends keyof operations> = Partial<Record<keyof JsonBod
 
 type Schemas = components['schemas'];
 
+export type RawUser = Schemas['UserSyncView'];
 export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
 export type RawSection = Schemas['SectionOrderKeyView'];
