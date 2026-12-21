@@ -119,6 +119,22 @@ const collaborators = await todoist.projects.getProjectColaborators({
 const permissions = await todoist.projects.getProjectPermissions();
 ```
 
+### Sections
+
+```typescript
+// Get every active section in a project
+const sections = await todoist.sections.getSections({ projectId: 'project-id' });
+
+// Archive a section
+const archivedSection = await todoist.sections.archiveSection('section-id');
+
+// Get every archived section in a project, most recently archived first
+const archivedSections = await todoist.sections.getArchivedSections({ projectId: 'project-id' });
+
+// Make an archived section active again
+const activeSection = await todoist.sections.unarchiveSection('section-id');
+```
+
 ### Task Management
 
 ```typescript
@@ -252,9 +268,13 @@ new Todoist({ apiKey: string });
 
 - `getSections(request?: { projectId?, limit? }): Promise<Section[]>`
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
+- `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
+- `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
+- `archiveSection(sectionId: string): Promise<Section>`
+- `unarchiveSection(sectionId: string): Promise<Section>`
 - `deleteSection(sectionId: string): Promise<void>`
 
 ##### Labels
