@@ -183,6 +183,15 @@ export const rawSection = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** `GET sections/archived` response. The API omits `next_cursor` on the last page. */
+export const rawArchivedSectionsPage = (sections: unknown[], next_cursor?: string) => ({
+  sections,
+  completed_info: [{ section_id: '3Ty8VQXxpwv28PK3', completed_items: 7 }],
+  total: 3,
+  has_more: next_cursor !== undefined,
+  ...(next_cursor !== undefined ? { next_cursor } : {}),
+});
+
 export const rawLabel = (overrides: Record<string, unknown> = {}) => ({
   id: '2156154810',
   name: 'work',

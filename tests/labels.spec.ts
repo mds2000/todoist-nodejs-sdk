@@ -1,5 +1,5 @@
 import { Label, Todoist } from '../index';
-import { calledUrl, okResponse, rawLabel } from './helpers';
+import { API, calledUrl, errorResponse, noContentResponse, okResponse, rawLabel } from './helpers';
 
 const expectedLabel: Label = {
   id: '2156154810',
@@ -56,6 +56,113 @@ describe('Todoist Labels', () => {
       expect(labels.map((l) => l.id)).toEqual(['1', '2', '3']);
       expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({ limit: '200' });
       expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({ limit: '200', cursor: 'c2.x' });
+    });
+  });
+
+  describe('getLabelById', () => {
+    it('gets and maps one label', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawLabel()));
+      await expect(todoist.labels.getLabelById('2156154810')).resolves.toEqual(expectedLabel);
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}labels/2156154810`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('GET');
+    });
+
+    it('requires labelId', async () => {
+      await expect(todoist.labels.getLabelById('')).rejects.toThrow('labelId is required to getLabelById');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status on failure', async () => {
+      mockFetch.mockResolvedValue(errorResponse(404, { error: 'Label not found' }));
+      await expect(todoist.labels.getLabelById('1')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('createLabel', () => {
+    it('sends every field in snake_case, including false, and maps the response', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawLabel({ is_favorite: false })));
+      const label = await todoist.labels.createLabel({
+        name: 'work',
+        color: 'berry_red',
+        isFavorite: false,
+        orderKey: 'a0',
+      });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}labels`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        name: 'work',
+        color: 'berry_red',
+        is_favorite: false,
+        order_key: 'a0',
+      });
+      expect(label).toEqual({ ...expectedLabel, isFavorite: false });
+    });
+
+    it('omits undefined fields', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawLabel()));
+      await todoist.labels.createLabel({ name: 'work', color: undefined });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'work' });
+    });
+
+    it('requires name', async () => {
+      await expect(todoist.labels.createLabel({ name: '' })).rejects.toThrow('name is required to createLabel');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateLabel', () => {
+    it('sends every field in snake_case, without labelId, and maps the response', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawLabel({ name: 'office', color: 'blue', order_key: 'a1' })));
+      const label = await todoist.labels.updateLabel({
+        labelId: '2156154810',
+        name: 'office',
+        color: 'blue',
+        isFavorite: true,
+        orderKey: 'a1',
+      });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}labels/2156154810`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        name: 'office',
+        color: 'blue',
+        is_favorite: true,
+        order_key: 'a1',
+      });
+      expect(label).toEqual({ ...expectedLabel, name: 'office', color: 'blue', orderKey: 'a1' });
+    });
+
+    it.each([
+      [{ isFavorite: false }, { is_favorite: false }],
+      [{ color: 0 }, { color: 0 }],
+      [{ name: '' }, { name: '' }],
+    ])('counts %j as a field to update and sends it', async (fields, body) => {
+      mockFetch.mockResolvedValue(okResponse(rawLabel()));
+      await todoist.labels.updateLabel({ labelId: '1', ...fields });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual(body);
+    });
+
+    it('requires labelId and at least one field', async () => {
+      await expect(todoist.labels.updateLabel({ labelId: '', name: 'x' })).rejects.toThrow(
+        'labelId is required to updateLabel',
+      );
+      const nothingToUpdate = 'name, color, isFavorite or orderKey is required to updateLabel';
+      await expect(todoist.labels.updateLabel({ labelId: '1' })).rejects.toThrow(nothingToUpdate);
+      await expect(todoist.labels.updateLabel({ labelId: '1', name: undefined })).rejects.toThrow(nothingToUpdate);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteLabel', () => {
+    it('handles 204', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(todoist.labels.deleteLabel('2156154810')).resolves.toBeUndefined();
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}labels/2156154810`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('DELETE');
+    });
+
+    it('requires labelId', async () => {
+      await expect(todoist.labels.deleteLabel('')).rejects.toThrow('labelId is required to deleteLabel');
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 });

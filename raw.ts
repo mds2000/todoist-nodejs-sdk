@@ -24,6 +24,8 @@ export type RawUser = Schemas['UserSyncView'];
 export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
 export type RawSection = Schemas['SectionOrderKeyView'];
+/** Archived sections use `sections` instead of `results`, and omit `next_cursor` on the last page. */
+export type RawArchivedSectionsPage = Schemas['SectionsOrderKeyArchiveResponse'];
 export type RawLabel = Schemas['LabelOrderKeyRestView'];
 
 /** Standard cursor-paginated response. */
