@@ -1,6 +1,6 @@
 {
   "name": "todoist-nodejs-sdk",
-  "version": "0.0.12",
+  "version": "0.1.0",
   "private": false,
   "description": "Unofficial Todoist SDK for Node.js",
   "keywords": [
