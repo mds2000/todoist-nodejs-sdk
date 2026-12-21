@@ -56,12 +56,14 @@ export interface Task {
 
 export interface CompletedTask {
   id: string;
+  /** Same value as `id`. */
   taskId: string;
   content: string;
   projectId: string;
   sectionId?: string;
   completedAt: string;
   userId: string;
+  /** @deprecated Not returned by API v1 (always `undefined`). */
   note?: string;
 }
 
@@ -108,9 +110,11 @@ export interface UpdateTaskRequest {
   dueDate?: string;
   dueDatetime?: string;
   dueLang?: string;
-  assigneeId?: string;
-  duration?: number;
-  durationUnit?: 'minute' | 'day';
+  /** `null` removes the assignee. */
+  assigneeId?: string | null;
+  /** Requires `durationUnit`. `null` in both removes the duration. */
+  duration?: number | null;
+  durationUnit?: 'minute' | 'day' | null;
 }
 
 export interface GetTasksByFilterRequest extends ListRequest {
@@ -142,12 +146,17 @@ export interface MoveTaskRequest {
   parentId?: string;
 }
 
-export interface GetCompletedTasksRequest {
+export interface GetCompletedTasksRequest extends ListRequest {
   sortBy: 'completionDate' | 'dueDate';
   projectId?: string;
   sectionId?: string;
-  limit?: number;
+  /** Page to start from. To paginate by hand, use `getCompletedTasksPage`. */
   cursor?: string;
+  /** Start of the period, e.g. `2025-01-01T00:00:00Z`. Required by the API: a `TodoistError` is thrown without it. */
   since?: string;
+  /** End of the period. Required by the API: a `TodoistError` is thrown without it. */
   until?: string;
 }
+
+export interface GetCompletedTasksPageRequest
+  extends Omit<GetCompletedTasksRequest, 'limit' | 'cursor'>, PaginationRequest {}

@@ -375,6 +375,26 @@ describe('Todoist Tasks', () => {
       expect(task).toEqual({ ...expectedTask, content: 'Updated' });
     });
 
+    it('sends empty strings and arrays, and null to clear a field', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawTask()));
+      await todoist.tasks.updateTask({
+        taskId: 'abc',
+        content: undefined,
+        description: '',
+        labels: [],
+        assigneeId: null,
+        duration: null,
+        durationUnit: null,
+      });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        description: '',
+        labels: [],
+        assignee_id: null,
+        duration: null,
+        duration_unit: null,
+      });
+    });
+
     it('requires taskId', async () => {
       await expect(todoist.tasks.updateTask({ taskId: '' })).rejects.toThrow('taskId is required to updateTask');
     });
@@ -427,37 +447,80 @@ describe('Todoist Tasks', () => {
     });
   });
 
-  describe('getCompletedTasks', () => {
-    it('uses the by_completion_date endpoint and maps items', async () => {
-      mockFetch.mockResolvedValue(
-        okResponse({
-          items: [
-            {
-              id: 'c1',
-              task_id: 't1',
-              content: 'Done',
-              project_id: 'p1',
-              section_id: null,
-              completed_at: '2025-01-01T00:00:00Z',
-              user_id: 'u1',
-            },
-          ],
-          next_cursor: null,
-        }),
-      );
+  describe('getCompletedTasks / getCompletedTasksPage', () => {
+    const period = { since: '2025-01-01T00:00:00Z', until: '2025-02-01T00:00:00Z' };
+    const completed = (id: string) => rawTask({ id, checked: true, completed_at: '2025-01-15T00:00:00Z' });
 
-      const result = await todoist.tasks.getCompletedTasks({ sortBy: 'completionDate', since: '2025-01-01T00:00:00Z' });
+    it('uses the by_completion_date endpoint and maps items', async () => {
+      mockFetch.mockResolvedValue(okResponse({ items: [completed('t1')], next_cursor: null }));
+
+      const result = await todoist.tasks.getCompletedTasks({ sortBy: 'completionDate', projectId: 'p1', ...period });
 
       const url = calledUrl(mockFetch);
       expect(url.pathname).toBe('/api/v1/tasks/completed/by_completion_date');
-      expect(url.searchParams.get('since')).toBe('2025-01-01T00:00:00Z');
-      expect(result[0]?.taskId).toBe('t1');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ ...period, project_id: 'p1', limit: '200' });
+      expect(result).toEqual([
+        {
+          id: 't1',
+          taskId: 't1',
+          content: 'Buy milk',
+          projectId: '6Jf8VQXxpwv56VQ7',
+          sectionId: '3Ty8VQXxpwv28PK3',
+          completedAt: '2025-01-15T00:00:00Z',
+          userId: '2671355',
+        },
+      ]);
     });
 
-    it('requires sortBy', async () => {
+    it('walks every page', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ items: [completed('t1')], next_cursor: 'c2' }))
+        .mockResolvedValueOnce(okResponse({ items: [completed('t2')], next_cursor: null }));
+
+      const result = await todoist.tasks.getCompletedTasks({ sortBy: 'dueDate', ...period });
+
+      expect(result.map((t) => t.id)).toEqual(['t1', 't2']);
+      expect(calledUrl(mockFetch, 1).pathname).toBe('/api/v1/tasks/completed/by_due_date');
+      expect(calledUrl(mockFetch, 1).searchParams.get('cursor')).toBe('c2');
+    });
+
+    it('stops at limit and starts from cursor when given', async () => {
+      mockFetch.mockResolvedValue(okResponse({ items: [completed('t1'), completed('t2')], next_cursor: 'c3' }));
+
+      const result = await todoist.tasks.getCompletedTasks({
+        sortBy: 'completionDate',
+        ...period,
+        cursor: 'c2',
+        limit: 2,
+      });
+
+      expect(result).toHaveLength(2);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('cursor')).toBe('c2');
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('2');
+    });
+
+    it('getCompletedTasksPage returns one page with its cursor', async () => {
+      mockFetch.mockResolvedValue(okResponse({ items: [completed('t1')], next_cursor: 'c2' }));
+
+      const page = await todoist.tasks.getCompletedTasksPage({ sortBy: 'completionDate', ...period, limit: 1 });
+
+      expect(page.results.map((t) => t.taskId)).toEqual(['t1']);
+      expect(page.nextCursor).toBe('c2');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('requires sortBy, since and until', async () => {
       await expect(todoist.tasks.getCompletedTasks({} as any)).rejects.toThrow(
         'sortBy is required to getCompletedTasks',
       );
+      await expect(todoist.tasks.getCompletedTasks({ sortBy: 'completionDate', until: period.until })).rejects.toThrow(
+        'since is required to getCompletedTasks',
+      );
+      await expect(
+        todoist.tasks.getCompletedTasksPage({ sortBy: 'completionDate', since: period.since }),
+      ).rejects.toThrow('until is required to getCompletedTasksPage');
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 });

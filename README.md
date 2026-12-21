@@ -56,7 +56,7 @@ for (const task of today) {
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
 - **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
@@ -155,9 +155,11 @@ const newTask = await todoist.tasks.createTask({
 // Get a specific task by ID
 const task = await todoist.tasks.getTaskById('task-id');
 
-// Get completed tasks
+// Get completed tasks (since and until are required, at most 3 months apart)
 const completedTasks = await todoist.tasks.getCompletedTasks({
   sortBy: 'completionDate',
+  since: '2025-01-01T00:00:00Z',
+  until: '2025-02-01T00:00:00Z',
   projectId: 'project-id',
   limit: 10,
 });
@@ -267,6 +269,7 @@ new Todoist({ apiKey: string });
 - `createTask(request: CreateTaskRequest): Promise<Task>`
 - `getTaskById(taskId: string): Promise<Task>`
 - `getCompletedTasks(request: GetCompletedTasksRequest): Promise<CompletedTask[]>`
+- `getCompletedTasksPage(request: GetCompletedTasksPageRequest): Promise<Paginated<CompletedTask>>`
 - `getTasksByFilter(request: GetTasksByFilterRequest): Promise<Task[]>`
 - `getTasksByFilterPage(request: GetTasksByFilterPageRequest): Promise<Paginated<Task>>`
 - `quickAddTask(request: QuickAddTaskRequest): Promise<Task>`

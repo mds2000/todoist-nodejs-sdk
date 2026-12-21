@@ -104,6 +104,12 @@ describe('Todoist Sections', () => {
       expect(section).toEqual(expectedSection);
     });
 
+    it('createSection sends order 0', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawSection()));
+      await todoist.sections.createSection({ name: 'Groceries', projectId: 'p1', order: 0 });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'Groceries', project_id: 'p1', order: 0 });
+    });
+
     it('getSectionById maps with the shared mapper', async () => {
       mockFetch.mockResolvedValue(okResponse(rawSection()));
       await expect(todoist.sections.getSectionById('3Ty8VQXxpwv28PK3')).resolves.toEqual(expectedSection);
