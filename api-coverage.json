@@ -1,6 +1,7 @@
 {
   "supported": {
     "DELETE labels/{label_id}": "labels.deleteLabel",
+    "DELETE projects/{project_id}": "projects.deleteProject",
     "DELETE sections/{section_id}": "sections.deleteSection",
     "DELETE tasks/{task_id}": "tasks.deleteTask",
     "GET labels": "labels.getLabels",
@@ -21,6 +22,8 @@
     "POST labels/{label_id}": "labels.updateLabel",
     "POST projects": "projects.createProject",
     "POST projects/{project_id}": "projects.updateProject",
+    "POST projects/{project_id}/archive": "projects.archiveProject",
+    "POST projects/{project_id}/unarchive": "projects.unarchiveProject",
     "POST sections": "sections.createSection",
     "POST sections/{section_id}": "sections.updateSection",
     "POST tasks": "tasks.createTask",
@@ -34,7 +37,6 @@
     "DELETE comments/{comment_id}": 22,
     "DELETE filters/{filter_id}": 32,
     "DELETE folders/{folder_id}": 33,
-    "DELETE projects/{project_id}": 20,
     "DELETE reminders/{reminder_id}": 25,
     "DELETE uploads": 27,
     "GET activities": 30,
@@ -59,8 +61,6 @@
     "POST folders/{folder_id}": 33,
     "POST labels/shared/remove": 28,
     "POST labels/shared/rename": 28,
-    "POST projects/{project_id}/archive": 20,
-    "POST projects/{project_id}/unarchive": 20,
     "POST reminders": 25,
     "POST reminders/{reminder_id}": 25,
     "POST sections/{section_id}/archive": 23,

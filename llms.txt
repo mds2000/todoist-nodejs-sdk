@@ -27,6 +27,9 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
 - `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
+- `archiveProject(projectId): Promise<Project>` (a personal project is archived only for the caller; a workspace project, for every workspace user)
+- `unarchiveProject(projectId): Promise<Project>`
+- `deleteProject(projectId): Promise<void>` (also deletes its sections and tasks)
 
 ## sections
 

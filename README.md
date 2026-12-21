@@ -129,6 +129,13 @@ const updatedProject = await todoist.projects.updateProject({
   isFavorite: false,
 });
 
+// Archive a project, and make it active again
+const archivedProject = await todoist.projects.archiveProject('project-id');
+const activeProject = await todoist.projects.unarchiveProject('project-id');
+
+// Delete a project and all of its sections and tasks
+await todoist.projects.deleteProject('project-id');
+
 // Get project collaborators
 const collaborators = await todoist.projects.getProjectColaborators({
   projectId: 'project-id',
@@ -266,6 +273,9 @@ new Todoist({ apiKey: string });
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
+- `archiveProject(projectId: string): Promise<Project>`
+- `unarchiveProject(projectId: string): Promise<Project>`
+- `deleteProject(projectId: string): Promise<void>`
 
 ##### Sections
 
