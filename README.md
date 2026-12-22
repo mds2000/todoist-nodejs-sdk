@@ -62,6 +62,17 @@ console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
 
 `getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
 
+```typescript
+// Completed tasks, karma, goals and streaks
+const stats = await todoist.user.getProductivityStats();
+for (const day of stats.daysItems) {
+  console.log(day.date, `${day.totalCompleted}/${stats.goals.dailyGoal}`);
+}
+console.log(stats.karma, stats.goals.currentDailyStreak.count);
+```
+
+`daysItems` covers the last 7 days and `weekItems` the last 4 weeks. Weekly statistics are only available on the Pro and Business plans.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
@@ -388,6 +399,7 @@ new Todoist({ apiKey: string });
 ##### User
 
 - `getUser(): Promise<User>`
+- `getProductivityStats(): Promise<ProductivityStats>`
 
 ##### Projects
 
@@ -479,6 +491,7 @@ import {
   type Label,
   type Comment,
   type User,
+  type ProductivityStats,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,

@@ -1,5 +1,5 @@
-import { Todoist, TodoistError, User } from '../index';
-import { API, errorResponse, okResponse, rawUser } from './helpers';
+import { ProductivityStats, Todoist, TodoistError, User } from '../index';
+import { API, errorResponse, okResponse, rawProductivityStats, rawUser } from './helpers';
 
 const expectedUser: User = {
   id: '1234567',
@@ -32,6 +32,44 @@ const expectedUser: User = {
   daysOff: [6, 7],
   completedCount: 42,
   completedToday: 3,
+};
+
+const expectedStats: ProductivityStats = {
+  daysItems: [{ date: '2025-02-12', items: [{ id: '6XGgm6PHrGgMpCFX', completed: 3 }], totalCompleted: 3 }],
+  weekItems: [
+    { from: '2025-02-10', to: '2025-02-16', items: [{ id: '6XGgm6PHrGgMpCFX', completed: 12 }], totalCompleted: 12 },
+  ],
+  projectColors: { '6XGgm6PHrGgMpCFX': 'blue' },
+  completedCount: 42,
+  karma: 1024,
+  karmaTrend: 'up',
+  karmaGraphData: [{ date: '2025-02-12', karmaAvg: 1024 }],
+  karmaLastUpdate: 1,
+  karmaUpdateReasons: [
+    {
+      time: '2025-02-12T10:30:00Z',
+      newKarma: 1024,
+      positiveKarma: 1,
+      negativeKarma: 0,
+      positiveKarmaReasons: [2, 9],
+      negativeKarmaReasons: [50],
+    },
+  ],
+  goals: {
+    user: '1234567',
+    userId: '1234567',
+    dailyGoal: 5,
+    weeklyGoal: 25,
+    ignoreDays: [6, 0],
+    vacationMode: false,
+    karmaDisabled: false,
+    currentDailyStreak: { count: 5, start: '2025-02-10', end: '2025-02-14' },
+    currentWeeklyStreak: { count: 2, start: '2025-02-03', end: '2025-02-16' },
+    lastDailyStreak: { count: 3, start: '2025-01-20', end: '2025-01-22' },
+    lastWeeklyStreak: { count: 1, start: '2025-01-20', end: '2025-01-26' },
+    maxDailyStreak: { count: 10, start: '2025-01-01', end: '2025-01-10' },
+    maxWeeklyStreak: { count: 4, start: '2025-01-01', end: '2025-01-28' },
+  },
 };
 
 describe('Todoist User', () => {
@@ -169,6 +207,86 @@ describe('Todoist User', () => {
       mockFetch.mockResolvedValue(errorResponse(401, { error: 'Unauthorized', error_tag: 'UNAUTHORIZED' }));
 
       const error = await todoist.user.getUser().catch((e) => e);
+
+      expect(error).toBeInstanceOf(TodoistError);
+      expect(error).toMatchObject({ status: 401, errorTag: 'UNAUTHORIZED' });
+    });
+  });
+
+  describe('getProductivityStats', () => {
+    it('sends GET /tasks/completed/stats without a body and maps every field', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProductivityStats()));
+
+      const stats = await todoist.user.getProductivityStats();
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [url, init] = mockFetch.mock.calls[0];
+      expect(url).toBe(`${API}tasks/completed/stats`);
+      expect(init.method).toBe('GET');
+      expect(init.body).toBeUndefined();
+      expect(stats).toStrictEqual(expectedStats);
+    });
+
+    it('keeps project IDs as they are in projectColors', async () => {
+      const project_colors = { '2aB3cD4eF5gH6iJ7': 'berry_red', legacy_project_id: 'blue' };
+      mockFetch.mockResolvedValue(okResponse(rawProductivityStats({ project_colors })));
+
+      expect((await todoist.user.getProductivityStats()).projectColors).toStrictEqual(project_colors);
+    });
+
+    it('returns null for null and missing optional fields', async () => {
+      const raw = rawProductivityStats();
+      mockFetch.mockResolvedValue(
+        okResponse({
+          ...raw,
+          karma_update_reasons: [undefined, null].flatMap((time) =>
+            raw.karma_update_reasons.map((update) => ({ ...update, time })),
+          ),
+          goals: {
+            ...raw.goals,
+            current_daily_streak: { count: 0 },
+            current_weekly_streak: { count: 0, start: null, end: null },
+          },
+        }),
+      );
+
+      const stats = await todoist.user.getProductivityStats();
+
+      expect(stats.karmaUpdateReasons.map(({ time }) => time)).toStrictEqual([null, null]);
+      expect(stats.goals.currentDailyStreak).toStrictEqual({ count: 0, start: null, end: null });
+      expect(stats.goals.currentWeeklyStreak).toStrictEqual({ count: 0, start: null, end: null });
+    });
+
+    it('returns an empty weekItems when the plan has no weekly statistics', async () => {
+      mockFetch.mockResolvedValueOnce(okResponse(rawProductivityStats({ week_items: [] })));
+      mockFetch.mockResolvedValueOnce(okResponse(rawProductivityStats({ week_items: undefined })));
+
+      expect((await todoist.user.getProductivityStats()).weekItems).toStrictEqual([]);
+      expect((await todoist.user.getProductivityStats()).weekItems).toStrictEqual([]);
+    });
+
+    it('maps the vacation mode and karma flags to booleans', async () => {
+      const { goals } = rawProductivityStats();
+      mockFetch.mockResolvedValue(
+        okResponse(rawProductivityStats({ goals: { ...goals, vacation_mode: 1, karma_disabled: 1 } })),
+      );
+
+      const stats = await todoist.user.getProductivityStats();
+
+      expect(stats.goals).toMatchObject({ vacationMode: true, karmaDisabled: true });
+    });
+
+    it('leaves out fields that are not in the spec', async () => {
+      const raw = rawProductivityStats({ future_credential: 'fake-secret' });
+      mockFetch.mockResolvedValue(okResponse({ ...raw, goals: { ...raw.goals, future_credential: 'fake-secret' } }));
+
+      expect(await todoist.user.getProductivityStats()).toStrictEqual(expectedStats);
+    });
+
+    it('throws TodoistError with status 401 when the token is not valid', async () => {
+      mockFetch.mockResolvedValue(errorResponse(401, { error: 'Unauthorized', error_tag: 'UNAUTHORIZED' }));
+
+      const error = await todoist.user.getProductivityStats().catch((e) => e);
 
       expect(error).toBeInstanceOf(TodoistError);
       expect(error).toMatchObject({ status: 401, errorTag: 'UNAUTHORIZED' });

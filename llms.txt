@@ -20,6 +20,7 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 ## user
 
 - `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+- `getProductivityStats(): Promise<ProductivityStats>` (`daysItems`: last 7 days; `weekItems`: last 4 weeks, only on the Pro and Business plans; `projectColors` by project ID; `completedCount`; karma score, trend and history; `goals` with daily and weekly goals and streaks. `goals.ignoreDays` goes from 0 (Sunday) to 6 (Saturday), unlike `daysOff` in `User`)
 
 ## projects
 
