@@ -84,13 +84,13 @@ export const createActivitiesResource = (http: HttpClient) => {
   const activities = {
     /**
      * Returns the events of the activity log (all pages), or at most `limit` events. The log can be very long and each
-     * request returns 200 events at most, so set `dateFrom` and `dateTo`, or `limit`.
+     * request returns 200 events at most, so set `dateFrom` and `dateTo`, or `limit`. Use `getActivitiesPage` to fetch
+     * it page by page.
      *
      * The user's plan decides whether the log is available and how many days of history it keeps.
      *
-     * Throws `TodoistError` before the request when a filter is empty, when `objectId` has no object type or when
-     * `limit` is not a positive integer. API errors have a `status`: 400 for a filter that is not valid, 401 for a token
-     * that is not valid, 403 when access is denied and 429 when there are too many requests (see `retryAfter`).
+     * @throws {TodoistError} When a filter is empty, `objectId` has no object type or `limit` is not a positive
+     * integer. With `status` 400 when a filter is not valid, and 403 when access is denied.
      *
      * @example
      * // Tasks completed in January
@@ -110,16 +110,17 @@ export const createActivitiesResource = (http: HttpClient) => {
       );
     },
     /**
-     * Returns one page of the activity log. For the next page, pass `nextCursor` back as `cursor` with the same filters,
-     * until it is `null`. `limit` is the page size: 50 by default, 200 at most.
+     * Returns one page of the activity log. For the next page, pass `nextCursor` back as `cursor` with the same
+     * filters, until it is `null`. `limit` is the page size: 50 by default, 200 at most.
      *
-     * Throws `TodoistError` in the same cases as `getActivities`, except that the API checks `limit`.
+     * @throws {TodoistError} When a filter is empty or `objectId` has no object type. With `status` 400 when a filter,
+     * `cursor` or `limit` is not valid, and 403 when access is denied.
      *
      * @example
-     * const filters = { parentProjectId: 'project-id', dateFrom: '2026-01-01T00:00:00Z' };
-     * const first = await todoist.activities.getActivitiesPage({ ...filters, limit: 100 });
+     * const filters = { parentProjectId: 'project-id', dateFrom: '2026-01-01T00:00:00Z', limit: 100 };
+     * const first = await todoist.activities.getActivitiesPage(filters);
      * if (first.nextCursor) {
-     *   const second = await todoist.activities.getActivitiesPage({ ...filters, limit: 100, cursor: first.nextCursor });
+     *   const second = await todoist.activities.getActivitiesPage({ ...filters, cursor: first.nextCursor });
      * }
      */
     getActivitiesPage: async (request: GetActivitiesPageRequest = {}): Promise<Paginated<ActivityEvent>> => {

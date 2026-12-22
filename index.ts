@@ -12,6 +12,13 @@ import type { TodoistArgs } from './types';
 
 export * from './types';
 
+/**
+ * Client for the Todoist API. Its methods are grouped by resource, and all of them throw `TodoistError` when they fail.
+ *
+ * @example
+ * const todoist = new Todoist({ apiKey: 'your-api-token' });
+ * const tasks = await todoist.tasks.getTasksByFilter({ query: 'today' });
+ */
 export class Todoist {
   public readonly user: ReturnType<typeof createUserResource>;
   public readonly projects: ReturnType<typeof createProjectsResource>;

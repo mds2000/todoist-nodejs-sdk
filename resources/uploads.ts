@@ -19,8 +19,11 @@ export const createUploadsResource = (http: HttpClient) => ({
   /**
    * Uploads a file to Todoist and returns it, ready to be the `attachment` of a comment.
    *
-   * Whether uploads are available, and the maximum size of a file, depend on the user's plan, or on the workspace's plan
-   * when `projectId` is a workspace project.
+   * Whether uploads are available, and the maximum size of a file, depend on the user's plan, or on the workspace's
+   * plan when `projectId` is a workspace project.
+   *
+   * @throws {TodoistError} When `file` or `fileName` is missing or not valid, or `projectId` is empty. With `status`
+   * when Todoist rejects the upload: 400, 403 or 404.
    *
    * @example
    * const attachment = await todoist.uploads.uploadFile({
@@ -29,9 +32,6 @@ export const createUploadsResource = (http: HttpClient) => ({
    *   fileType: 'application/pdf',
    * });
    * await todoist.comments.createComment({ taskId: 'task-id', content: 'The agenda', attachment });
-   *
-   * @throws {TodoistError} Without `status` when `file` or `fileName` is missing or not valid, or when the network fails.
-   * With `status` when Todoist rejects the upload: 400, 401 (token not valid), 403 or 404.
    */
   uploadFile: async (request: UploadFileRequest): Promise<Upload> => {
     if (!request?.file) {
@@ -62,12 +62,12 @@ export const createUploadsResource = (http: HttpClient) => ({
     return mapUpload(response);
   },
   /**
-   * Deletes an uploaded file, given the `fileUrl` that `uploadFile` returned. The `fileUrl` of a comment attachment is a
-   * different URL. The file must belong to the authenticated user.
+   * Deletes an uploaded file. It must belong to the authenticated user.
    *
-   * @throws {TodoistError} Without `status` when `fileUrl` is missing or the network fails. With `status` when Todoist
-   * rejects the request: 400, 401 (token not valid), 403 or 404. `errorTag` is `FILE_NOT_FOUND` when the upload cannot be
-   * found.
+   * @param fileUrl The `fileUrl` that `uploadFile` returned. The `fileUrl` of a comment attachment is a different URL.
+   *
+   * @throws {TodoistError} When `fileUrl` is missing. With `status` when Todoist rejects the request: `errorTag` is
+   * `FILE_NOT_FOUND` when the upload cannot be found.
    */
   deleteUpload: async (fileUrl: string): Promise<void> => {
     if (!fileUrl) {

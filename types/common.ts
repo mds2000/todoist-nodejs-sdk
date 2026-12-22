@@ -1,4 +1,5 @@
 export interface TodoistArgs {
+  /** Personal API token, from the integrations settings of Todoist, or a token obtained with OAuth. */
   apiKey: string;
 }
 
@@ -15,6 +16,28 @@ export interface TodoistErrorOptions {
   errorCode?: number;
 }
 
+/**
+ * Thrown by every method of the SDK when something fails.
+ *
+ * Without `status`, the request was not sent (an argument is missing or not valid) or there was no response (network
+ * error). With `status`, it comes from the response of Todoist.
+ *
+ * Any method can fail with 401 when the token is not valid, and with 429 when there are too many requests: wait
+ * `retryAfter` seconds, when present, before you try again. The SDK does not retry.
+ *
+ * The API token never appears in the error.
+ *
+ * @example
+ * try {
+ *   await todoist.tasks.getTaskById('task-id');
+ * } catch (error) {
+ *   if (error instanceof TodoistError && error.status === 404) {
+ *     console.log('The task does not exist');
+ *   } else {
+ *     throw error;
+ *   }
+ * }
+ */
 export class TodoistError extends Error {
   /** HTTP status code returned by the Todoist API, if any (e.g. 401, 403, 404, 429). */
   public readonly status?: number;
@@ -36,21 +59,29 @@ export class TodoistError extends Error {
   }
 }
 
-/** A single page of a cursor-paginated endpoint. */
+/** One page of results, returned by the `getXPage` and `searchXPage` methods. */
 export interface Paginated<T> {
   results: T[];
   /** Cursor for the next page, or `null` when there are no more results. */
   nextCursor: string | null;
 }
 
-/** Cursor pagination params for `*Page` methods. `limit` is the page size: 50 by default on the API side, max 200. */
+/** Pagination of the `getXPage` and `searchXPage` methods, which return one page. */
 export interface PaginationRequest {
+  /**
+   * `nextCursor` of the previous page. Omit it for the first page. Only valid with the same filters, and not meant to
+   * be stored.
+   */
   cursor?: string;
+  /** Page size: 50 by default, 200 at most. */
   limit?: number;
 }
 
-/** Params for list methods that return every result as an array. */
+/** Params of the methods that return every result as an array. */
 export interface ListRequest {
-  /** Maximum number of results to return. When omitted, every page is fetched. */
+  /**
+   * Maximum number of results in total, not per page. When omitted, every page is fetched, with one request per 200
+   * results.
+   */
   limit?: number;
 }

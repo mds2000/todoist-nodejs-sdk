@@ -10,9 +10,9 @@ Follow the conventions in `AGENTS.md`. Copy the style of `resources/sections.ts`
 
 1. **Scope.** If there is an issue, read it with `gh issue view <number>`. If it depends on an open issue, say so before starting.
 2. **Read the contract.** Find the operation by `operationId` in `generated/todoist-api.ts`: `grep -n -A40 '^    <operationId>: {' generated/todoist-api.ts`. Check parameters, body, response and status code. The spec wins over the issue; report any difference. If the operation is missing, run `npm run api:types`.
-3. **Types** in `types/<resource>.ts`. For a new resource, export the file from `types/index.ts`.
+3. **Types** in `types/<resource>.ts`. Describe the fields that are not obvious: units, format, default, range and what `null` means. For a new resource, export the file from `types/index.ts`.
 4. **Mapper** in `mappers/<resource>.ts`, with the raw type from `raw.ts`.
-5. **Methods** in `resources/<resource>.ts`, with JSDoc. Wrap every ID in the path with `pathId` (from `http.ts`). For a new resource, create `create<Resource>Resource` and register it in `index.ts`.
+5. **Methods** in `resources/<resource>.ts`, with JSDoc that follows the "JSDoc" section of `AGENTS.md`: `@throws`, an `@example` that compiles, and the pagination text in `getXPage`. Wrap every ID in the path with `pathId` (from `http.ts`). For a new resource, create `create<Resource>Resource` and register it in `index.ts`.
 6. **Tests** in `tests/<resource>.spec.ts`, with a fixture in `tests/helpers.ts`. If the path has an ID, add the method to `tests/path-ids.spec.ts`.
 7. **Coverage.** In `api-coverage.json`, move the operations to `supported`. `tests/coverage.spec.ts` checks it.
 8. **Docs.** Update the examples and API reference in `README.md`, and `llms.txt`.
