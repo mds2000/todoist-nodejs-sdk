@@ -171,8 +171,11 @@ export const createLabelsResource = (http: HttpClient) => {
       return mapPage(response, (name) => name);
     },
     /**
-     * Renames a shared label on **every active task that has it**, for example in shared projects. To rename a personal
-     * label, use `updateLabel`.
+     * Renames a shared label on **every active task that has it**, for example in shared projects. A task that already
+     * has `newName` keeps it once. To rename a personal label, use `updateLabel`: with the name of a personal label, this
+     * method changes the tasks but not the label itself.
+     *
+     * A name that no task has is not an error: nothing changes.
      *
      * Throws `TodoistError` without calling the API when `name` or `newName` is missing or empty, and with `status` when
      * the API rejects the request, such as 401 for an invalid token.
@@ -199,7 +202,10 @@ export const createLabelsResource = (http: HttpClient) => {
     },
     /**
      * Removes a shared label, by name, from **every active task that has it**, for example in shared projects. The tasks
-     * are kept. To delete a personal label, use `deleteLabel`.
+     * are kept. To delete a personal label, use `deleteLabel`: with the name of a personal label, this method takes it
+     * off the tasks but does not delete it.
+     *
+     * A name that no task has is not an error: nothing changes.
      *
      * Throws `TodoistError` without calling the API when `name` is missing or empty, and with `status` when the API
      * rejects the request, such as 401 for an invalid token.

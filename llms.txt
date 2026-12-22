@@ -68,8 +68,9 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
 - `getSharedLabels({ omitPersonal?, limit? }?): Promise<string[]>` (names of the labels on active tasks, not `Label` objects; includes personal labels unless `omitPersonal` is `true`)
 - `getSharedLabelsPage({ omitPersonal?, cursor?, limit? }?): Promise<Paginated<string>>`
-- `renameSharedLabel({ name, newName }): Promise<void>` (changes every active task that has the label, for example in shared projects)
+- `renameSharedLabel({ name, newName }): Promise<void>` (changes every active task that has the label, for example in shared projects; `newName` is cut to 128 characters)
 - `removeSharedLabel(name): Promise<void>` (removes the label from every active task that has it, for example in shared projects; the tasks are kept)
+- With the name of a personal label, `renameSharedLabel` and `removeSharedLabel` change the tasks but not the label itself. A name that no task has is not an error.
 
 ## comments
 
