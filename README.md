@@ -229,6 +229,13 @@ const newTask = await todoist.tasks.createTask({
   dueDate: '2024-12-31',
 });
 
+// Create a task with a deadline (YYYY-MM-DD; Todoist offers deadlines on the Pro and Business plans)
+const taskWithDeadline = await todoist.tasks.createTask({
+  content: 'File taxes',
+  dueDate: '2025-04-01',
+  deadlineDate: '2025-04-15',
+});
+
 // Get a specific task by ID
 const task = await todoist.tasks.getTaskById('task-id');
 
@@ -259,6 +266,12 @@ const updatedTask = await todoist.tasks.updateTask({
   content: 'Updated task content',
   priority: 4,
   labels: ['updated'],
+});
+
+// Remove the deadline of a task (omit deadlineDate to keep it)
+await todoist.tasks.updateTask({
+  taskId: 'task-id',
+  deadlineDate: null,
 });
 
 // Move a task to different project
