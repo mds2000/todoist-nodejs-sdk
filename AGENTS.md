@@ -35,6 +35,7 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 - Add `satisfies BodyKeys<'operation_id'>` (from `raw.ts`) to request bodies: `tsc` then rejects keys the API does not accept.
 - A paginated list has two methods: `getX` returns every page as an array (`limit` caps the total) and `getXPage` returns `{ results, nextCursor }`.
 - Validate required arguments before the request and throw `TodoistError`: `<arg> is required to <method>`.
+- Wrap every ID in a request path with `pathId` (from `http.ts`): `${resources.tasks}/${pathId(taskId)}`. It escapes the ID and rejects `.` and `..`. Add the method to the table in `tests/path-ids.spec.ts`.
 - Type responses: `http.callTodoistApi<RawTask>(...)`, or `JsonResponse<'operation_id'>` from `raw.ts`. Avoid `any`.
 - The API token must never appear in errors, logs or mapped objects.
 - Public methods and non-obvious fields have JSDoc: it is what users see in their editor.

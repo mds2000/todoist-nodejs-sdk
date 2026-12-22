@@ -1,4 +1,4 @@
-import { HttpClient, Method, resources } from '../http';
+import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapSection } from '../mappers/sections';
 import { collectAllPages } from '../pagination';
@@ -85,7 +85,7 @@ export const createSectionsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawSection>({
-        resource: `${resources.sections}/${sectionId}`,
+        resource: `${resources.sections}/${pathId(sectionId)}`,
         method: Method.Get,
       });
       return mapSection(response);
@@ -100,7 +100,7 @@ export const createSectionsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawSection>({
-        resource: `${resources.sections}/${request.sectionId}`,
+        resource: `${resources.sections}/${pathId(request.sectionId)}`,
         method: Method.Post,
         body: {
           name: request.name,
@@ -115,7 +115,7 @@ export const createSectionsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawSection>({
-        resource: `${resources.sections}/${sectionId}/archive`,
+        resource: `${resources.sections}/${pathId(sectionId)}/archive`,
         method: Method.Post,
       });
       return mapSection(response);
@@ -127,7 +127,7 @@ export const createSectionsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawSection>({
-        resource: `${resources.sections}/${sectionId}/unarchive`,
+        resource: `${resources.sections}/${pathId(sectionId)}/unarchive`,
         method: Method.Post,
       });
       return mapSection(response);
@@ -139,7 +139,7 @@ export const createSectionsResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.sections}/${sectionId}`,
+        resource: `${resources.sections}/${pathId(sectionId)}`,
         method: Method.Delete,
       });
     },

@@ -1,4 +1,4 @@
-import { HttpClient, Method, resources } from '../http';
+import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapProject } from '../mappers/projects';
 import { collectAllPages } from '../pagination';
@@ -27,7 +27,7 @@ export const createProjectsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawProject>({
-        resource: `${resources.projects}/${projectId}`,
+        resource: `${resources.projects}/${pathId(projectId)}`,
         method: Method.Get,
       });
       return mapProject(response);
@@ -63,7 +63,7 @@ export const createProjectsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi({
-        resource: `${resources.projects}/${request.projectId}/collaborators`,
+        resource: `${resources.projects}/${pathId(request.projectId)}/collaborators`,
         method: Method.Get,
         query: {
           ...(request.limit ? { limit: request.limit } : {}),
@@ -121,7 +121,7 @@ export const createProjectsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawProject>({
-        resource: `${resources.projects}/${request.projectId}`,
+        resource: `${resources.projects}/${pathId(request.projectId)}`,
         method: Method.Post,
         // `undefined` fields are omitted when the body is serialized.
         body: {
@@ -146,7 +146,7 @@ export const createProjectsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawProject>({
-        resource: `${resources.projects}/${projectId}/archive`,
+        resource: `${resources.projects}/${pathId(projectId)}/archive`,
         method: Method.Post,
       });
       // The API responds with the project as it was before archiving it, so `is_archived` is still `false`.
@@ -162,7 +162,7 @@ export const createProjectsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawProject>({
-        resource: `${resources.projects}/${projectId}/unarchive`,
+        resource: `${resources.projects}/${pathId(projectId)}/unarchive`,
         method: Method.Post,
       });
       return mapProject(response);
@@ -174,7 +174,7 @@ export const createProjectsResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.projects}/${projectId}`,
+        resource: `${resources.projects}/${pathId(projectId)}`,
         method: Method.Delete,
       });
     },

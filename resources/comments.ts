@@ -1,4 +1,4 @@
-import { HttpClient, Method, resources } from '../http';
+import { HttpClient, Method, pathId, resources } from '../http';
 import { mapComment, toRawFileAttachment } from '../mappers/comments';
 import { mapPage } from '../mappers/common';
 import { collectAllPages } from '../pagination';
@@ -55,7 +55,7 @@ export const createCommentsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawComment>({
-        resource: `${resources.comments}/${commentId}`,
+        resource: `${resources.comments}/${pathId(commentId)}`,
         method: Method.Get,
       });
       return mapComment(response);
@@ -91,7 +91,7 @@ export const createCommentsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<JsonResponse<'update_comment_api_v1_comments__comment_id__post'>>({
-        resource: `${resources.comments}/${request.commentId}`,
+        resource: `${resources.comments}/${pathId(request.commentId)}`,
         method: Method.Post,
         body: {
           content: request.content,
@@ -110,7 +110,7 @@ export const createCommentsResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.comments}/${commentId}`,
+        resource: `${resources.comments}/${pathId(commentId)}`,
         method: Method.Delete,
       });
     },
