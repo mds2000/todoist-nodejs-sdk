@@ -60,7 +60,7 @@ const expectedStats: ProductivityStats = {
     userId: '1234567',
     dailyGoal: 5,
     weeklyGoal: 25,
-    ignoreDays: [6, 0],
+    ignoreDays: [6, 7],
     vacationMode: false,
     karmaDisabled: false,
     currentDailyStreak: { count: 5, start: '2025-02-10', end: '2025-02-14' },

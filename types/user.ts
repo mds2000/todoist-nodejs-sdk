@@ -141,7 +141,7 @@ export interface ProductivityGoals {
   dailyGoal: number;
   /** Tasks to complete per week. */
   weeklyGoal: number;
-  /** Weekdays excluded from daily goals, from 0 (Sunday) to 6 (Saturday). `User.daysOff` numbers them differently. */
+  /** Weekdays excluded from daily goals, from 1 (Monday) to 7 (Sunday), like `User.daysOff`. */
   ignoreDays: number[];
   /** Whether vacation mode is on. */
   vacationMode: boolean;

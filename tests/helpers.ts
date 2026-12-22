@@ -259,7 +259,7 @@ export const rawProductivityStats = (overrides: Record<string, unknown> = {}) =>
     user_id: '1234567',
     daily_goal: 5,
     weekly_goal: 25,
-    ignore_days: [6, 0],
+    ignore_days: [6, 7],
     vacation_mode: 0,
     karma_disabled: 0,
     current_daily_streak: { count: 5, start: '2025-02-10', end: '2025-02-14' },
