@@ -167,6 +167,13 @@ export const rawWorkspaceProject = (overrides: Record<string, unknown> = {}) => 
   };
 };
 
+export const rawCollaborator = (overrides: Record<string, unknown> = {}) => ({
+  id: 'user1',
+  name: 'John Doe',
+  email: 'john@example.com',
+  ...overrides,
+});
+
 export const rawSection = (overrides: Record<string, unknown> = {}) => ({
   id: '3Ty8VQXxpwv28PK3',
   user_id: '2671355',

@@ -5,6 +5,7 @@ import {
   errorResponse,
   noContentResponse,
   okResponse,
+  rawCollaborator,
   rawProject,
   rawWorkspaceProject,
 } from './helpers';
@@ -165,8 +166,59 @@ describe('Todoist Projects', () => {
 
     it('requires projectId', async () => {
       await expect(todoist.projects.getProjectColaborators({ projectId: '' })).rejects.toThrow(
-        'projectId is required to getProjectColaborators',
+        /^projectId is required to getProjectColaborators$/,
       );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('walks every page keeping projectId and publicKey', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawCollaborator({ id: '1' })], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawCollaborator({ id: '2' })], next_cursor: null }));
+      const collaborators = await todoist.projects.getProjectColaborators({ projectId: 'p1', publicKey: 'key' });
+      expect(collaborators.map((c) => c.id)).toEqual(['1', '2']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      const urls = [calledUrl(mockFetch, 0), calledUrl(mockFetch, 1)];
+      expect(urls.map((url) => url.pathname)).toEqual(Array(2).fill('/api/v1/projects/p1/collaborators'));
+      expect(urls.map((url) => Object.fromEntries(url.searchParams))).toEqual([
+        { public_key: 'key', limit: '200' },
+        { public_key: 'key', limit: '200', cursor: 'c2.x' },
+      ]);
+    });
+
+    it('caps the total at limit across pages', async () => {
+      const page = (size: number, next_cursor: string) =>
+        okResponse({ results: Array.from({ length: size }, () => rawCollaborator()), next_cursor });
+      mockFetch.mockResolvedValueOnce(page(200, 'c2.x')).mockResolvedValueOnce(page(50, 'c3.x'));
+      await expect(todoist.projects.getProjectColaborators({ projectId: 'p1', limit: 250 })).resolves.toHaveLength(250);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect([0, 1].map((n) => calledUrl(mockFetch, n).searchParams.get('limit'))).toEqual(['200', '50']);
+    });
+  });
+
+  describe('getProjectColaboratorsPage', () => {
+    it('sends snake_case params and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawCollaborator()], next_cursor: 'n.c' }));
+      const page = await todoist.projects.getProjectColaboratorsPage({
+        projectId: 'p1',
+        publicKey: 'key',
+        cursor: 'a.b',
+        limit: 20,
+      });
+      const url = calledUrl(mockFetch);
+      expect(url.pathname).toBe('/api/v1/projects/p1/collaborators');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ public_key: 'key', cursor: 'a.b', limit: '20' });
+      expect(page).toEqual({
+        results: [{ id: 'user1', name: 'John Doe', email: 'john@example.com' }],
+        nextCursor: 'n.c',
+      });
+    });
+
+    it('requires projectId', async () => {
+      await expect(todoist.projects.getProjectColaboratorsPage({ projectId: '' })).rejects.toThrow(
+        'projectId is required to getProjectColaboratorsPage',
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 

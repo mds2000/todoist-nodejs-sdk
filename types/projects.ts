@@ -75,11 +75,13 @@ export interface GetArchivedProjectsRequest extends ListRequest {}
 
 export interface GetArchivedProjectsPageRequest extends PaginationRequest {}
 
-export interface GetProjectColaboratorsRequest {
+export interface GetProjectColaboratorsRequest extends ListRequest {
   projectId: string;
-  limit?: number;
   publicKey?: string;
 }
+
+export interface GetProjectColaboratorsPageRequest
+  extends Omit<GetProjectColaboratorsRequest, 'limit'>, PaginationRequest {}
 
 export interface CreateProjectRequest {
   name: string;
