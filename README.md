@@ -84,6 +84,8 @@ do {
 } while (cursor);
 ```
 
+Only an omitted or `undefined` filter means "no filter". An empty ID or label, such as `getTasks({ projectId: '' })`, throws a `TodoistError`, and `getTasks({ ids: [] })` returns no tasks without calling the API.
+
 ### Labels
 
 ```typescript

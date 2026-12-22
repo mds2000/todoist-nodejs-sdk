@@ -13,6 +13,7 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 - All fields are camelCase. IDs are strings.
 - `getX` list methods return an array with every page; `limit` caps the total. `getXPage` methods return `{ results, nextCursor }`; pass `nextCursor` back as `cursor` with the same filters. There, `limit` is the page size (50 by default, 200 at most).
+- In list methods, only an omitted or `undefined` filter means "no filter". An empty ID or label (`''` or `null`) throws `TodoistError`, and `ids: []` returns no tasks.
 - Nullable fields are `null`, not `undefined`.
 - Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
 
@@ -79,7 +80,7 @@ List and create need exactly one of `taskId` and `projectId`.
 - `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, assigneeId?, duration?, durationUnit? }): Promise<Task>`
 - `quickAddTask({ text, note?, reminder?, autoReminder? }): Promise<Task>` (natural language: `"Call Ana tomorrow at 5pm #Work @phone p1"`)
 - `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, and `duration` together with `durationUnit`)
-- `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>`
+- `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>` (needs a destination)
 - `closeTask(taskId): Promise<void>` (a recurring task moves to its next occurrence)
 - `reopenTask(taskId): Promise<void>`
 - `deleteTask(taskId): Promise<void>` (also deletes its subtasks)
