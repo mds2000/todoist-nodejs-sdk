@@ -43,3 +43,17 @@ export interface UpdateLabelRequest {
   /** Position in the label list: labels sort by comparing keys as text. */
   orderKey?: string;
 }
+
+export interface GetSharedLabelsRequest extends ListRequest {
+  /** `true` leaves out the names of your personal labels. `false` by default. */
+  omitPersonal?: boolean;
+}
+
+export interface GetSharedLabelsPageRequest extends Omit<GetSharedLabelsRequest, 'limit'>, PaginationRequest {}
+
+export interface RenameSharedLabelRequest {
+  /** Current name of the shared label. */
+  name: string;
+  /** Name that replaces it on the tasks. */
+  newName: string;
+}

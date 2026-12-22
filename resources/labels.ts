@@ -2,14 +2,17 @@ import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapLabel } from '../mappers/labels';
 import { collectAllPages } from '../pagination';
-import type { BodyKeys, RawPage, RawLabel } from '../raw';
+import type { BodyKeys, QueryKeys, RawLabel, RawPage, RawSharedLabel } from '../raw';
 import {
   TodoistError,
   type CreateLabelRequest,
   type GetLabelsPageRequest,
   type GetLabelsRequest,
+  type GetSharedLabelsPageRequest,
+  type GetSharedLabelsRequest,
   type Label,
   type Paginated,
+  type RenameSharedLabelRequest,
   type SearchLabelsPageRequest,
   type SearchLabelsRequest,
   type UpdateLabelRequest,
@@ -129,6 +132,87 @@ export const createLabelsResource = (http: HttpClient) => {
       await http.callTodoistApi({
         resource: `${resources.labels}/${pathId(labelId)}`,
         method: Method.Delete,
+      });
+    },
+    /**
+     * Returns the names of the labels on active tasks (all pages), or at most `limit` names. They are plain strings, not
+     * `Label` objects: shared labels have no ID or color. Names of your personal labels are included unless
+     * `omitPersonal` is `true`.
+     *
+     * Throws `TodoistError` without calling the API when `limit` is not a positive integer, and with `status` when the
+     * API rejects the request, such as 401 for an invalid token.
+     *
+     * @example
+     * const names = await todoist.labels.getSharedLabels({ omitPersonal: true, limit: 10 });
+     */
+    getSharedLabels: async (request: GetSharedLabelsRequest = {}): Promise<string[]> => {
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => labels.getSharedLabelsPage({ ...filters, cursor, limit }), maxResults);
+    },
+    /**
+     * Returns one page of the names that `getSharedLabels` returns. To get the next page, pass `nextCursor` back as
+     * `cursor` with the same filters; it is `null` on the last page.
+     *
+     * Throws `TodoistError` in the same cases as `getSharedLabels`, except that the API checks `limit` (200 at most).
+     *
+     * @example
+     * const { results, nextCursor } = await todoist.labels.getSharedLabelsPage({ omitPersonal: true, limit: 10 });
+     */
+    getSharedLabelsPage: async (request: GetSharedLabelsPageRequest = {}): Promise<Paginated<string>> => {
+      const response = await http.callTodoistApi<RawPage<RawSharedLabel>>({
+        resource: `${resources.labels}/shared`,
+        method: Method.Get,
+        query: {
+          omit_personal: request.omitPersonal,
+          cursor: request.cursor,
+          limit: request.limit,
+        } satisfies QueryKeys<'shared_labels_api_v1_labels_shared_get'>,
+      });
+      return mapPage(response, (name) => name);
+    },
+    /**
+     * Renames a shared label on **every active task that has it**, for example in shared projects. To rename a personal
+     * label, use `updateLabel`.
+     *
+     * Throws `TodoistError` without calling the API when `name` or `newName` is missing or empty, and with `status` when
+     * the API rejects the request, such as 401 for an invalid token.
+     *
+     * @example
+     * await todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' });
+     */
+    renameSharedLabel: async (request: RenameSharedLabelRequest): Promise<void> => {
+      if (!request?.name) {
+        throw new TodoistError('name is required to renameSharedLabel');
+      }
+      if (!request.newName) {
+        throw new TodoistError('newName is required to renameSharedLabel');
+      }
+
+      await http.callTodoistApi({
+        resource: `${resources.labels}/shared/rename`,
+        method: Method.Post,
+        body: {
+          name: request.name,
+          new_name: request.newName,
+        } satisfies BodyKeys<'shared_labels_rename_api_v1_labels_shared_rename_post'>,
+      });
+    },
+    /**
+     * Removes a shared label, by name, from **every active task that has it**, for example in shared projects. The tasks
+     * are kept. To delete a personal label, use `deleteLabel`.
+     *
+     * Throws `TodoistError` without calling the API when `name` is missing or empty, and with `status` when the API
+     * rejects the request, such as 401 for an invalid token.
+     */
+    removeSharedLabel: async (name: string): Promise<void> => {
+      if (!name) {
+        throw new TodoistError('name is required to removeSharedLabel');
+      }
+
+      await http.callTodoistApi({
+        resource: `${resources.labels}/shared/remove`,
+        method: Method.Post,
+        body: { name } satisfies BodyKeys<'shared_labels_remove_api_v1_labels_shared_remove_post'>,
       });
     },
   };

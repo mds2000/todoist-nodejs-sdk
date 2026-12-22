@@ -34,6 +34,7 @@ export type RawSection = Schemas['SectionOrderKeyView'];
 /** Archived sections use `sections` instead of `results`, and omit `next_cursor` on the last page. */
 export type RawArchivedSectionsPage = Schemas['SectionsOrderKeyArchiveResponse'];
 export type RawLabel = Schemas['LabelOrderKeyRestView'];
+export type RawSharedLabel = Schemas['SharedLabelName'];
 export type RawComment = Schemas['NoteSyncView'];
 
 type RawThumbnail = [url: string, width: number, height: number];
