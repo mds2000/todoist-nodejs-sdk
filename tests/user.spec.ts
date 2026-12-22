@@ -56,7 +56,6 @@ const expectedStats: ProductivityStats = {
     },
   ],
   goals: {
-    user: '1234567',
     userId: '1234567',
     dailyGoal: 5,
     weeklyGoal: 25,

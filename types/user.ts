@@ -134,8 +134,6 @@ export interface Streak {
 }
 
 export interface ProductivityGoals {
-  /** Legacy field with the same value as `userId`. */
-  user: string;
   userId: string;
   /** Tasks to complete per day. */
   dailyGoal: number;

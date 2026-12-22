@@ -57,7 +57,6 @@ const mapStreak = (s: RawProductivityStats['goals']['current_daily_streak']): St
 });
 
 const mapGoals = (g: RawProductivityStats['goals']): ProductivityGoals => ({
-  user: g.user,
   userId: g.user_id,
   dailyGoal: g.daily_goal,
   weeklyGoal: g.weekly_goal,
