@@ -322,6 +322,31 @@ const updatedReminder = await todoist.reminders.updateReminder({
 await todoist.reminders.deleteReminder('reminder-id');
 ```
 
+### Uploads
+
+Whether uploads are available, and the maximum size of a file, depend on the user's Todoist plan.
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+// Upload a file. It takes a Blob, a File or bytes (Uint8Array or Buffer), not a path
+const upload = await todoist.uploads.uploadFile({
+  file: await readFile('agenda.pdf'),
+  fileName: 'agenda.pdf',
+  fileType: 'application/pdf',
+});
+
+// Attach it to a comment
+await todoist.comments.createComment({
+  taskId: 'task-id',
+  content: 'The agenda',
+  attachment: upload,
+});
+
+// Delete an uploaded file
+await todoist.uploads.deleteUpload(upload.fileUrl);
+```
+
 ### Error Handling
 
 ```typescript
@@ -367,7 +392,7 @@ const tasks = await withRetry(() => todoist.tasks.getTasks());
 
 - Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
 - List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
-- Other limits: 1 MiB per request body and 15 seconds of processing per request.
+- Other limits: 1 MiB per request body and 15 seconds of processing per request. For uploads, the size depends on the user's plan and the processing limit is 5 minutes.
 
 See [Request limits](https://developer.todoist.com/api/v1/request-limits.md) in the Todoist documentation for the current values.
 
@@ -461,6 +486,11 @@ new Todoist({ apiKey: string });
 - `createReminder(request: CreateReminderRequest): Promise<Reminder>`
 - `updateReminder(request: UpdateReminderRequest): Promise<Reminder>`
 - `deleteReminder(reminderId: string): Promise<void>`
+
+##### Uploads
+
+- `uploadFile(request: UploadFileRequest): Promise<Upload>`
+- `deleteUpload(fileUrl: string): Promise<void>`
 
 ## TypeScript Support
 

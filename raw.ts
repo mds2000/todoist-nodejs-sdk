@@ -43,6 +43,9 @@ export type RawFileAttachment = {
   file_duration?: number | null;
 };
 
+export type RawUpload = Schemas['UploadResult'];
+export type RawUploadForm = Schemas['Body_upload_file_api_v1_uploads_post'];
+
 export type RawReminder = Schemas['NotificationSyncView'];
 export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
 

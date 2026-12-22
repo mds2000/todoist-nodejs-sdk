@@ -5,6 +5,7 @@ import { createProjectsResource } from './resources/projects';
 import { createRemindersResource } from './resources/reminders';
 import { createSectionsResource } from './resources/sections';
 import { createTasksResource } from './resources/tasks';
+import { createUploadsResource } from './resources/uploads';
 import { createUserResource } from './resources/user';
 import type { TodoistArgs } from './types';
 
@@ -18,6 +19,7 @@ export class Todoist {
   public readonly comments: ReturnType<typeof createCommentsResource>;
   public readonly tasks: ReturnType<typeof createTasksResource>;
   public readonly reminders: ReturnType<typeof createRemindersResource>;
+  public readonly uploads: ReturnType<typeof createUploadsResource>;
 
   constructor(args: TodoistArgs) {
     const http = new HttpClient(args);
@@ -28,5 +30,6 @@ export class Todoist {
     this.comments = createCommentsResource(http);
     this.tasks = createTasksResource(http);
     this.reminders = createRemindersResource(http);
+    this.uploads = createUploadsResource(http);
   }
 }

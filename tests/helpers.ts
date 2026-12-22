@@ -232,3 +232,16 @@ export const rawReminder = (overrides: Record<string, unknown> = {}) => ({
   due: null,
   ...overrides,
 });
+
+export const rawUpload = (overrides: Record<string, unknown> = {}) => ({
+  file_url: 'https://files.todoist.com/abc123/by/1234567/as/file.pdf',
+  file_name: 'document.pdf',
+  file_size: 12345,
+  file_type: 'application/pdf',
+  resource_type: 'file',
+  image: null,
+  image_width: null,
+  image_height: null,
+  upload_state: 'completed',
+  ...overrides,
+});
