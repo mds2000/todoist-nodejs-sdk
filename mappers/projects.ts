@@ -1,5 +1,5 @@
-import type { Project } from '../types';
-import type { RawProject } from '../raw';
+import type { Project, ProjectColaborator } from '../types';
+import type { RawCollaborator, RawProject } from '../raw';
 import { nullable } from './common';
 
 export const mapProject = (p: RawProject): Project => {
@@ -40,3 +40,9 @@ export const mapProject = (p: RawProject): Project => {
   }
   return project;
 };
+
+export const mapCollaborator = (c: RawCollaborator): ProjectColaborator => ({
+  id: c.id,
+  name: c.name,
+  email: c.email,
+});
