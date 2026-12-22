@@ -57,10 +57,7 @@ export interface SearchSectionsPageRequest extends Omit<SearchSectionsRequest, '
 export interface CreateSectionRequest {
   name: string;
   projectId: string;
-  /**
-   * Position in the project. The API documentation does not list this parameter for new sections, so Todoist may ignore
-   * it.
-   */
+  /** Position in the project: `0` adds the section at the top. Omit it to add it at the end. */
   order?: number;
 }
 
