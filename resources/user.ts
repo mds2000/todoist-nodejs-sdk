@@ -6,8 +6,9 @@ import type { ProductivityStats, User } from '../types';
 export const createUserResource = (http: HttpClient) => {
   const user = {
     /**
-     * Returns the user that owns the API token. Useful to check a token: an invalid one throws `TodoistError` with
-     * `status` 401. The result never includes the token.
+     * Returns the user that owns the API token. Useful to check a token. The result never includes the token.
+     *
+     * @throws {TodoistError} With `status` 401 when the token is not valid.
      */
     getUser: async (): Promise<User> => {
       const response = await http.callTodoistApi<RawUser>({
@@ -18,12 +19,11 @@ export const createUserResource = (http: HttpClient) => {
     },
 
     /**
-     * Returns the productivity statistics of the user that owns the API token: tasks completed in each of the last 7 days
-     * and 4 weeks, with a breakdown by project, plus karma, goals and streaks. Weekly statistics are only available on
-     * the Pro and Business plans.
+     * Returns the productivity statistics of the user that owns the API token: tasks completed in each of the last 7
+     * days and 4 weeks, with a breakdown by project, plus karma, goals and streaks. Weekly statistics are only
+     * available on the Pro and Business plans.
      *
-     * Throws `TodoistError`, with `status` 401 when the token is not valid, and 429 when there are too many requests: wait
-     * `retryAfter` seconds, when present, before trying again.
+     * @throws {TodoistError} With `status` 401 when the token is not valid.
      */
     getProductivityStats: async (): Promise<ProductivityStats> => {
       const response = await http.callTodoistApi<RawProductivityStats>({

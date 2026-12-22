@@ -35,6 +35,7 @@ export interface ActivityExtraData {
   lastContent?: string;
   description?: string | null;
   lastDescription?: string | null;
+  /** Due date after the change. `lastDueDate` is the previous one. */
   dueDate?: string | null;
   lastDueDate?: string | null;
   /** The API does not document the format of this value. */
@@ -44,9 +45,10 @@ export interface ActivityExtraData {
   /** Amount of `durationUnit`. */
   duration?: number | null;
   lastDuration?: number | null;
+  /** Unit of `duration`. */
   durationUnit?: string | null;
   lastDurationUnit?: string | null;
-  /** 1 = normal … 4 = urgent. */
+  /** From 1 (normal) to 4 (urgent). */
   priority?: number;
   lastPriority?: number;
   /** ID of the user the task is assigned to. */
@@ -65,6 +67,7 @@ export interface ActivityExtraData {
   [field: string]: unknown;
 }
 
+/** Entry of the activity log. */
 export interface ActivityEvent {
   /** ID of the log entry, not of the object. */
   id: string | null;
@@ -78,7 +81,7 @@ export interface ActivityEvent {
   parentProjectId: string | null;
   /** For comment events, the task that has the comment. `null` for project and task events. */
   parentTaskId: string | null;
-  /** User responsible for the event. `null` when the API does not send it. */
+  /** User responsible for the event. `null` when the API does not send it, as in your own events. */
   initiatorId: string | null;
   extraData: ActivityExtraData | null;
 }

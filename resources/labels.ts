@@ -21,10 +21,20 @@ import { validateQuery } from '../validation';
 
 export const createLabelsResource = (http: HttpClient) => {
   const labels = {
-    /** Returns every personal label (all pages), or at most `limit` labels. */
+    /**
+     * Returns every personal label (all pages), or at most `limit` labels, sorted by `orderKey`. Use `getLabelsPage` to
+     * fetch them page by page, and `getSharedLabels` for the labels that only exist on tasks.
+     *
+     * @throws {TodoistError} When `limit` is not a positive integer.
+     */
     getLabels: async (request: GetLabelsRequest = {}): Promise<Label[]> =>
       collectAllPages((cursor, limit) => labels.getLabelsPage({ cursor, limit }), request.limit),
-    /** Returns one page of personal labels. */
+    /**
+     * Returns one page of personal labels, sorted by `orderKey`. For the next page, pass `nextCursor` back as `cursor`,
+     * until it is `null`. `limit` is the page size: 50 by default, 200 at most.
+     *
+     * @throws {TodoistError} With `status` 400 when `cursor` or `limit` is not valid.
+     */
     getLabelsPage: async (request: GetLabelsPageRequest = {}): Promise<Paginated<Label>> => {
       const response = await http.callTodoistApi<RawPage<RawLabel>>({
         resource: resources.labels,
@@ -35,10 +45,11 @@ export const createLabelsResource = (http: HttpClient) => {
     },
     /**
      * Searches personal labels by name and returns every match (all pages), or at most `limit` labels, sorted by
-     * `orderKey`. Case-insensitive; `*` in `query` is a wildcard.
+     * `orderKey`. Case-insensitive. `query` must match the whole name, unless it has the `*` wildcard. Use
+     * `searchLabelsPage` to fetch the matches page by page.
      *
-     * Throws `TodoistError` without calling the API when `query` is missing, empty or too long or `limit` is not a
-     * positive integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
+     * @throws {TodoistError} When `query` is missing or longer than 1024 characters, or `limit` is not a positive
+     * integer.
      *
      * @example
      * const labels = await todoist.labels.searchLabels({ query: 'priority-*', limit: 10 });
@@ -50,10 +61,12 @@ export const createLabelsResource = (http: HttpClient) => {
       return collectAllPages((cursor, limit) => labels.searchLabelsPage({ ...filters, cursor, limit }), maxResults);
     },
     /**
-     * Returns one page of the personal labels whose name matches `query`, sorted by `orderKey`. To get the next page,
-     * pass `nextCursor` back as `cursor` with the same filters; it is `null` on the last page.
+     * Returns one page of the personal labels whose name matches `query`, sorted by `orderKey`. For the next page, pass
+     * `nextCursor` back as `cursor` with the same `query`, until it is `null`. `limit` is the page size: 50 by default,
+     * 200 at most.
      *
-     * Throws `TodoistError` in the same cases as `searchLabels`, except that the API checks `limit` (200 at most).
+     * @throws {TodoistError} When `query` is missing or longer than 1024 characters. With `status` 400 when `cursor` or
+     * `limit` is not valid.
      *
      * @example
      * const { results, nextCursor } = await todoist.labels.searchLabelsPage({ query: 'priority-*', limit: 10 });
@@ -68,7 +81,11 @@ export const createLabelsResource = (http: HttpClient) => {
       });
       return mapPage(response, mapLabel);
     },
-    /** Returns one personal label. Throws `TodoistError` with `status` 404 when it does not exist. */
+    /**
+     * Returns one personal label. Shared labels have no ID.
+     *
+     * @throws {TodoistError} When `labelId` is missing. With `status` 404 when the label does not exist.
+     */
     getLabelById: async (labelId: string): Promise<Label> => {
       if (!labelId) {
         throw new TodoistError('labelId is required to getLabelById');
@@ -80,7 +97,15 @@ export const createLabelsResource = (http: HttpClient) => {
       });
       return mapLabel(response);
     },
-    /** Creates a personal label and returns it. The API rejects it when the plan's label limit is reached. */
+    /**
+     * Creates a personal label and returns it.
+     *
+     * @throws {TodoistError} When `name` is missing. With `status` when Todoist rejects the label: for example, when
+     * the limit of labels of the user's plan is reached.
+     *
+     * @example
+     * const label = await todoist.labels.createLabel({ name: 'waiting', color: 'berry_red', isFavorite: true });
+     */
     createLabel: async (request: CreateLabelRequest): Promise<Label> => {
       if (!request.name) {
         throw new TodoistError('name is required to createLabel');
@@ -99,7 +124,15 @@ export const createLabelsResource = (http: HttpClient) => {
       });
       return mapLabel(response);
     },
-    /** Updates a personal label and returns it. Omitted fields keep their value; at least one is required. */
+    /**
+     * Updates a personal label and returns it. Omitted fields keep their value; at least one is required.
+     *
+     * @throws {TodoistError} When `labelId` is missing or there is no field to update. With `status` 404 when the label
+     * does not exist.
+     *
+     * @example
+     * const label = await todoist.labels.updateLabel({ labelId: 'label-id', name: 'on hold', color: 'grey' });
+     */
     updateLabel: async (request: UpdateLabelRequest): Promise<Label> => {
       if (!request.labelId) {
         throw new TodoistError('labelId is required to updateLabel');
@@ -123,7 +156,11 @@ export const createLabelsResource = (http: HttpClient) => {
       });
       return mapLabel(response);
     },
-    /** Deletes a personal label and removes it from every task. */
+    /**
+     * Deletes a personal label and removes it from every task. The tasks are kept.
+     *
+     * @throws {TodoistError} When `labelId` is missing. With `status` 404 when the label does not exist.
+     */
     deleteLabel: async (labelId: string): Promise<void> => {
       if (!labelId) {
         throw new TodoistError('labelId is required to deleteLabel');
@@ -135,12 +172,11 @@ export const createLabelsResource = (http: HttpClient) => {
       });
     },
     /**
-     * Returns the names of the labels on active tasks (all pages), or at most `limit` names. They are plain strings, not
-     * `Label` objects: shared labels have no ID or color. Names of your personal labels are included unless
-     * `omitPersonal` is `true`.
+     * Returns the names of the labels on active tasks (all pages), or at most `limit` names. They are plain strings,
+     * not `Label` objects: shared labels have no ID or color. Names of your personal labels are included unless
+     * `omitPersonal` is `true`. Use `getSharedLabelsPage` to fetch them page by page.
      *
-     * Throws `TodoistError` without calling the API when `limit` is not a positive integer, and with `status` when the
-     * API rejects the request, such as 401 for an invalid token.
+     * @throws {TodoistError} When `limit` is not a positive integer.
      *
      * @example
      * const names = await todoist.labels.getSharedLabels({ omitPersonal: true, limit: 10 });
@@ -150,10 +186,10 @@ export const createLabelsResource = (http: HttpClient) => {
       return collectAllPages((cursor, limit) => labels.getSharedLabelsPage({ ...filters, cursor, limit }), maxResults);
     },
     /**
-     * Returns one page of the names that `getSharedLabels` returns. To get the next page, pass `nextCursor` back as
-     * `cursor` with the same filters; it is `null` on the last page.
+     * Returns one page of the names that `getSharedLabels` returns. For the next page, pass `nextCursor` back as
+     * `cursor` with the same `omitPersonal`, until it is `null`. `limit` is the page size: 50 by default, 200 at most.
      *
-     * Throws `TodoistError` in the same cases as `getSharedLabels`, except that the API checks `limit` (200 at most).
+     * @throws {TodoistError} With `status` 400 when `cursor` or `limit` is not valid.
      *
      * @example
      * const { results, nextCursor } = await todoist.labels.getSharedLabelsPage({ omitPersonal: true, limit: 10 });
@@ -172,13 +208,12 @@ export const createLabelsResource = (http: HttpClient) => {
     },
     /**
      * Renames a shared label on **every active task that has it**, for example in shared projects. A task that already
-     * has `newName` keeps it once. To rename a personal label, use `updateLabel`: with the name of a personal label, this
-     * method changes the tasks but not the label itself.
+     * has `newName` keeps it once. To rename a personal label, use `updateLabel`: with the name of a personal label,
+     * this method changes the tasks but not the label itself.
      *
      * A name that no task has is not an error: nothing changes.
      *
-     * Throws `TodoistError` without calling the API when `name` or `newName` is missing or empty, and with `status` when
-     * the API rejects the request, such as 401 for an invalid token.
+     * @throws {TodoistError} When `name` or `newName` is missing.
      *
      * @example
      * await todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' });
@@ -201,14 +236,15 @@ export const createLabelsResource = (http: HttpClient) => {
       });
     },
     /**
-     * Removes a shared label, by name, from **every active task that has it**, for example in shared projects. The tasks
-     * are kept. To delete a personal label, use `deleteLabel`: with the name of a personal label, this method takes it
-     * off the tasks but does not delete it.
+     * Removes a shared label from **every active task that has it**, for example in shared projects. The tasks are
+     * kept. To delete a personal label, use `deleteLabel`: with the name of a personal label, this method takes it off
+     * the tasks but does not delete it.
      *
      * A name that no task has is not an error: nothing changes.
      *
-     * Throws `TodoistError` without calling the API when `name` is missing or empty, and with `status` when the API
-     * rejects the request, such as 401 for an invalid token.
+     * @param name Name of the label, not an ID: shared labels have none.
+     *
+     * @throws {TodoistError} When `name` is missing.
      */
     removeSharedLabel: async (name: string): Promise<void> => {
       if (!name) {

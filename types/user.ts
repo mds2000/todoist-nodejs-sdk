@@ -31,8 +31,10 @@ export interface User {
   premiumStatus: 'not_premium' | 'current_personal_plan' | 'legacy_personal_plan' | 'teams_business_member' | null;
   /** When the subscription ends, without the grace period. Informational only. */
   premiumUntil: string | null;
+  /** Date and time in ISO 8601 format, or `null` when the API does not send it. */
   freeTrialExpiresAt: string | null;
   businessAccountId: string | null;
+  /** Date and time in ISO 8601 format, or `null` when the API does not send it. */
   joinedAt: string | null;
   /** Language code, such as `en` or `pt_BR`. */
   lang: string;
@@ -52,6 +54,7 @@ export interface User {
   /** Default view, such as `inbox`, `today` or `project?id=1234`. */
   startPage: string;
   inboxProjectId: string | null;
+  /** Karma score. */
   karma: number;
   /** `-` means no change. */
   karmaTrend: 'up' | 'down' | '-' | null;

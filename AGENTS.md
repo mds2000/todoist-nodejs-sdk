@@ -39,8 +39,19 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 - Wrap every ID in a request path with `pathId` (from `http.ts`): `${resources.tasks}/${pathId(taskId)}`. It escapes the ID and rejects `.` and `..`. Add the method to the table in `tests/path-ids.spec.ts`.
 - Type responses: `http.callTodoistApi<RawTask>(...)`, or `JsonResponse<'operation_id'>` from `raw.ts`. Avoid `any`.
 - The API token must never appear in errors, logs or mapped objects.
-- Public methods and non-obvious fields have JSDoc: it is what users see in their editor.
+- Public methods and non-obvious fields have JSDoc: it is what users see in their editor. See "JSDoc" below.
 - Do not break the public API. `tests/compat.spec.ts` pins the 0.0.12 contract: if it needs a change, stop and ask.
+
+## JSDoc
+
+Write it in this order, and only what the name and the type do not say. Take facts from the generated types or the Todoist documentation, and leave out what neither states.
+
+- Description: what the method returns or changes, and its side effects. A method that deletes says what else is deleted.
+- `getX` mentions `getXPage`. `getXPage` says that `nextCursor` goes back as `cursor` with the same filters until it is `null`, and that `limit` is the page size (50 by default, 200 at most).
+- `@param`: only for a plain parameter whose name is not enough.
+- `@throws {TodoistError}`: the errors that a caller of this method should handle, such as missing arguments, 404 and plan limits. First the ones without `status` (thrown before the request), then the ones with `status`. The errors that every method shares (401, 429 and network) are in the JSDoc of `TodoistError`: do not repeat them.
+- `@example`: for methods that take a request object with more than one meaningful field. It is short, uses a `todoist` constant and compiles against the public types. Do not write ` @` or ` {@` inside its strings: editors read them as a new tag.
+- Fields in `types/`: units, format, default, valid range and what `null` means. A field whose name says it all has no comment.
 
 ## Workflow
 

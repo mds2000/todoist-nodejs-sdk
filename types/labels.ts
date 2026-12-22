@@ -1,9 +1,15 @@
 import type { ListRequest, PaginationRequest } from './common';
 
+/** Personal label. Tasks refer to labels by name, not by ID. */
 export interface Label {
   id: string;
   name: string;
+  /** Color name, such as `berry_red`. Todoist can add more: show an unknown one as `charcoal`. */
   color: string;
+  /**
+   * Position in the label list: labels sort by comparing keys as text. `null` in accounts that Todoist has not migrated
+   * yet, whose labels are listed last.
+   */
   orderKey: string | null;
   isFavorite: boolean;
 }
@@ -24,23 +30,28 @@ export interface SearchLabelsRequest extends ListRequest {
 export interface SearchLabelsPageRequest extends Omit<SearchLabelsRequest, 'limit'>, PaginationRequest {}
 
 export interface CreateLabelRequest {
+  /** From 1 to 128 characters. */
   name: string;
   /** Color name, such as `berry_red`, or its numeric ID. `charcoal` by default. */
   color?: string | number;
   /** `false` by default. */
   isFavorite?: boolean;
-  /** Position in the label list: labels sort by comparing keys as text. Omit it to add the label at the bottom. */
+  /**
+   * Position in the label list, 100 characters at most: labels sort by comparing keys as text. Omit it to add the label
+   * at the bottom.
+   */
   orderKey?: string;
 }
 
 /** Besides `labelId`, at least one field is required. */
 export interface UpdateLabelRequest {
   labelId: string;
+  /** From 1 to 128 characters. */
   name?: string;
   /** Color name, such as `berry_red`, or its numeric ID. */
   color?: string | number;
   isFavorite?: boolean;
-  /** Position in the label list: labels sort by comparing keys as text. */
+  /** Position in the label list, 100 characters at most: labels sort by comparing keys as text. */
   orderKey?: string;
 }
 

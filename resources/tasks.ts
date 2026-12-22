@@ -45,13 +45,33 @@ const validateCompletedTasksRequest = (request: GetCompletedTasksRequest, method
 
 export const createTasksResource = (http: HttpClient) => {
   const tasks = {
-    /** Returns every matching task (all pages), or at most `limit` tasks. */
+    /**
+     * Returns every active task that matches all the filters (all pages), or at most `limit` tasks. For completed ones,
+     * use `getCompletedTasks`. Use `getTasksPage` to fetch them page by page.
+     *
+     * @throws {TodoistError} When a filter is empty or `limit` is not a positive integer.
+     *
+     * @example
+     * const tasks = await todoist.tasks.getTasks({ projectId: 'project-id', label: 'errands' });
+     */
     getTasks: async (request: GetTasksRequest = {}): Promise<Task[]> => {
       validateTasksRequest(request, 'getTasks');
       const { limit: maxResults, ...filters } = request;
       return collectAllPages((cursor, limit) => tasks.getTasksPage({ ...filters, cursor, limit }), maxResults);
     },
-    /** Returns one page of tasks. */
+    /**
+     * Returns one page of active tasks. For the next page, pass `nextCursor` back as `cursor` with the same filters,
+     * until it is `null`. `limit` is the page size: 50 by default, 200 at most.
+     *
+     * @throws {TodoistError} When a filter is empty. With `status` 400 when `cursor` or `limit` is not valid.
+     *
+     * @example
+     * const filters = { projectId: 'project-id', limit: 100 };
+     * const first = await todoist.tasks.getTasksPage(filters);
+     * if (first.nextCursor) {
+     *   const second = await todoist.tasks.getTasksPage({ ...filters, cursor: first.nextCursor });
+     * }
+     */
     getTasksPage: async (request: GetTasksPageRequest = {}): Promise<Paginated<Task>> => {
       validateTasksRequest(request, 'getTasksPage');
       // The API would read an empty list as "no filter" and return every task.
@@ -74,7 +94,22 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapPage(response, mapTask);
     },
-    /** Creates a task from explicit fields and returns it. To parse dates, projects or labels from text, use `quickAddTask`. */
+    /**
+     * Creates a task from explicit fields and returns it. To parse dates, projects or labels from text, use
+     * `quickAddTask`.
+     *
+     * @throws {TodoistError} When `content` is missing. With `status` when Todoist rejects the task: for example, when
+     * a field is not valid or the limit of active tasks of the user's plan is reached.
+     *
+     * @example
+     * const task = await todoist.tasks.createTask({
+     *   content: 'Prepare the report',
+     *   projectId: 'project-id',
+     *   labels: ['work'],
+     *   priority: 4, // urgent
+     *   dueString: 'every monday at 9am',
+     * });
+     */
     createTask: async (request: CreateTaskRequest): Promise<Task> => {
       if (!request.content) {
         throw new TodoistError('content is required to createTask');
@@ -104,7 +139,11 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapTask(response);
     },
-    /** Returns one active task. Completed tasks are not returned by this endpoint. */
+    /**
+     * Returns one active task. Completed tasks are not returned: use `getCompletedTasks`.
+     *
+     * @throws {TodoistError} When `taskId` is missing. With `status` 404 when there is no active task with this ID.
+     */
     getTaskById: async (taskId: string): Promise<Task> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to getTaskById');
@@ -117,8 +156,23 @@ export const createTasksResource = (http: HttpClient) => {
       return mapTask(response);
     },
     /**
-     * Returns every completed task in a period (all pages), or at most `limit` tasks. `since` and `until` are
-     * required, at most 3 months apart with `completionDate` and 6 weeks apart with `dueDate`.
+     * Returns every task completed, or due, in a period (all pages), or at most `limit` tasks. `since` and `until` are
+     * required, at most 3 months apart with `completionDate` and 6 weeks apart with `dueDate`. Use
+     * `getCompletedTasksPage` to fetch them page by page.
+     *
+     * A recurring task is only returned when it is completed permanently. For each occurrence, use
+     * `activities.getActivities`.
+     *
+     * @throws {TodoistError} When `sortBy`, `since` or `until` is missing, a filter is empty or `limit` is not a
+     * positive integer. With `status` when Todoist rejects the request: for example, 400 when the period is not valid.
+     *
+     * @example
+     * const tasks = await todoist.tasks.getCompletedTasks({
+     *   sortBy: 'completionDate',
+     *   since: '2026-01-01T00:00:00Z',
+     *   until: '2026-02-01T00:00:00Z', // exclusive
+     *   projectId: 'project-id',
+     * });
      */
     getCompletedTasks: async (request: GetCompletedTasksRequest): Promise<CompletedTask[]> => {
       validateCompletedTasksRequest(request, 'getCompletedTasks');
@@ -128,7 +182,22 @@ export const createTasksResource = (http: HttpClient) => {
         maxResults,
       );
     },
-    /** Returns one page of completed tasks. Same rules for `since` and `until` as `getCompletedTasks`. */
+    /**
+     * Returns one page of completed tasks, with the same rules for `since` and `until` as `getCompletedTasks`. For the
+     * next page, pass `nextCursor` back as `cursor` with the same filters, until it is `null`. `limit` is the page
+     * size: 50 by default, 200 at most.
+     *
+     * @throws {TodoistError} When `sortBy`, `since` or `until` is missing or a filter is empty. With `status` 400 when
+     * the period, `cursor` or `limit` is not valid.
+     *
+     * @example
+     * const { results, nextCursor } = await todoist.tasks.getCompletedTasksPage({
+     *   sortBy: 'dueDate',
+     *   since: '2026-01-01T00:00:00Z',
+     *   until: '2026-02-01T00:00:00Z',
+     *   limit: 100,
+     * });
+     */
     getCompletedTasksPage: async (request: GetCompletedTasksPageRequest): Promise<Paginated<CompletedTask>> => {
       validateCompletedTasksRequest(request, 'getCompletedTasksPage');
 
@@ -148,13 +217,34 @@ export const createTasksResource = (http: HttpClient) => {
       // This endpoint returns `items` instead of the usual `results`.
       return mapPage({ results: response.items ?? [], next_cursor: response.next_cursor ?? null }, mapCompletedTask);
     },
-    /** Returns every task matching a filter query (all pages), or at most `limit` tasks. */
+    /**
+     * Returns every active task that matches a Todoist filter query (all pages), or at most `limit` tasks. Only
+     * searches the projects you have joined. Use `getTasksByFilterPage` to fetch them page by page.
+     *
+     * @throws {TodoistError} When `query` is missing or longer than 1024 characters, another filter is empty or `limit`
+     * is not a positive integer. With `status` 400 when Todoist does not accept the query.
+     *
+     * @example
+     * const tasks = await todoist.tasks.getTasksByFilter({ query: '(today | overdue) & p1', projectId: 'project-id' });
+     */
     getTasksByFilter: async (request: GetTasksByFilterRequest): Promise<Task[]> => {
       validateFilterRequest(request, 'getTasksByFilter');
       const { limit: maxResults, ...filters } = request;
       return collectAllPages((cursor, limit) => tasks.getTasksByFilterPage({ ...filters, cursor, limit }), maxResults);
     },
-    /** Returns one page of tasks matching a filter query. */
+    /**
+     * Returns one page of the active tasks that match a Todoist filter query. For the next page, pass `nextCursor` back
+     * as `cursor` with the same filters, until it is `null`. `limit` is the page size: 50 by default, 200 at most.
+     *
+     * @throws {TodoistError} When `query` is missing or longer than 1024 characters, or another filter is empty. With
+     * `status` 400 when `query`, `cursor` or `limit` is not valid.
+     *
+     * @example
+     * const { results, nextCursor } = await todoist.tasks.getTasksByFilterPage({
+     *   query: 'today | overdue',
+     *   limit: 20,
+     * });
+     */
     getTasksByFilterPage: async (request: GetTasksByFilterPageRequest): Promise<Paginated<Task>> => {
       validateFilterRequest(request, 'getTasksByFilterPage');
 
@@ -173,7 +263,20 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapPage(response, mapTask);
     },
-    /** Creates a task from natural language, e.g. `"Call Ana tomorrow at 5pm #Work @phone p1"`. */
+    /**
+     * Creates a task from natural language, as Quick Add does in the Todoist apps, and returns it. Text that cannot be
+     * parsed stays in the content of the task.
+     *
+     * @throws {TodoistError} When `text` is missing. With `status` when Todoist rejects the request. The task can exist
+     * even then, because it is created before its comment and reminder: check before you retry.
+     *
+     * @example
+     * const task = await todoist.tasks.quickAddTask({
+     *   text: 'Call Ana tomorrow at 5pm #Work p1',
+     *   note: 'Ask about the budget',
+     *   autoReminder: true,
+     * });
+     */
     quickAddTask: async (request: QuickAddTaskRequest): Promise<Task> => {
       if (!request.text) {
         throw new TodoistError('text is required to quickAddTask');
@@ -191,7 +294,12 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapTask(response);
     },
-    /** Reopens a completed task. The API responds `204 No Content`, so nothing is returned. */
+    /**
+     * Makes a completed task active again, and also its parent tasks and its section if they were completed or
+     * archived. They go to the end of the list.
+     *
+     * @throws {TodoistError} When `taskId` is missing. With `status` 404 when the task does not exist.
+     */
     reopenTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to reopenTask');
@@ -202,7 +310,11 @@ export const createTasksResource = (http: HttpClient) => {
         method: Method.Post,
       });
     },
-    /** Completes a task and its subtasks. A recurring task moves to its next occurrence instead. */
+    /**
+     * Completes a task and its subtasks. A recurring task moves to its next occurrence instead.
+     *
+     * @throws {TodoistError} When `taskId` is missing. With `status` 404 when the task does not exist.
+     */
     closeTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to closeTask');
@@ -213,7 +325,15 @@ export const createTasksResource = (http: HttpClient) => {
         method: Method.Post,
       });
     },
-    /** Moves a task to another project, section or parent task. Needs a destination. */
+    /**
+     * Moves a task to another project, section or parent task. Needs a destination.
+     *
+     * @throws {TodoistError} When `taskId` is missing or there is no destination. With `status` 404 when the task does
+     * not exist.
+     *
+     * @example
+     * await todoist.tasks.moveTask({ taskId: 'task-id', sectionId: 'section-id' });
+     */
     moveTask: async (request: MoveTaskRequest): Promise<void> => {
       if (!request.taskId) {
         throw new TodoistError('taskId is required to moveTask');
@@ -232,7 +352,22 @@ export const createTasksResource = (http: HttpClient) => {
         },
       });
     },
-    /** Updates a task and returns it. Omitted fields keep their value; `labels` replaces the whole list. */
+    /**
+     * Updates a task and returns it. Omitted fields keep their value; `labels` replaces the whole list. To change the
+     * project, section or parent task, use `moveTask`.
+     *
+     * @throws {TodoistError} When `taskId` is missing. With `status` when Todoist rejects the change: for example, 404
+     * when the task does not exist.
+     *
+     * @example
+     * const task = await todoist.tasks.updateTask({
+     *   taskId: 'task-id',
+     *   dueString: 'tomorrow at 10am',
+     *   duration: 30,
+     *   durationUnit: 'minute',
+     *   assigneeId: null, // removes the assignee
+     * });
+     */
     updateTask: async (request: UpdateTaskRequest): Promise<Task> => {
       if (!request.taskId) {
         throw new TodoistError('taskId is required to updateTask');
@@ -259,7 +394,12 @@ export const createTasksResource = (http: HttpClient) => {
       });
       return mapTask(response);
     },
-    /** Deletes a task and all of its subtasks. */
+    /**
+     * Deletes a task and all of its subtasks. To complete it instead, use `closeTask`.
+     *
+     * @throws {TodoistError} When `taskId` is missing. With `status` 403 when you cannot modify the task, and 404 when
+     * it does not exist.
+     */
     deleteTask: async (taskId: string): Promise<void> => {
       if (!taskId) {
         throw new TodoistError('taskId is required to deleteTask');
