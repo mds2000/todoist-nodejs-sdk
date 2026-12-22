@@ -18,8 +18,9 @@ export interface UploadFileRequest {
 
 /** Uploaded file. Pass it as the `attachment` of `comments.createComment` to attach it to a comment. */
 export interface Upload {
-  /** URL of the file. `uploads.deleteUpload` takes it. */
+  /** URL of the file. Keep it to delete the file with `uploads.deleteUpload`: a comment returns a different URL. */
   fileUrl: string;
+  /** Name that Todoist stored. It can differ from the one sent: double quotes come back as `%22`. */
   fileName: string;
   /** Size in bytes. */
   fileSize: number;

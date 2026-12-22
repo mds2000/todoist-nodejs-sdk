@@ -62,7 +62,8 @@ export const createUploadsResource = (http: HttpClient) => ({
     return mapUpload(response);
   },
   /**
-   * Deletes an uploaded file, given its `fileUrl`. The file must belong to the authenticated user.
+   * Deletes an uploaded file, given the `fileUrl` that `uploadFile` returned. The `fileUrl` of a comment attachment is a
+   * different URL. The file must belong to the authenticated user.
    *
    * @throws {TodoistError} Without `status` when `fileUrl` is missing or the network fails. With `status` when Todoist
    * rejects the request: 400, 401 (token not valid), 403 or 404. `errorTag` is `FILE_NOT_FOUND` when the upload cannot be
