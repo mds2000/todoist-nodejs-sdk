@@ -1,5 +1,33 @@
 # todoist-nodejs-sdk
 
+## 0.3.0
+
+### Minor Changes
+
+- d7bb02e: Add the `activities` namespace, with `getActivities` and `getActivitiesPage`, to read the activity log: what happened to projects, sections, tasks and comments, with filters by object, event, project, task, user, workspace and date.
+- 6e14213: Fix `projects.getProjectColaborators`, which returned only the first page. It now returns every collaborator, or at most `limit`. As in the other list methods, `limit` must be a positive integer.
+
+  Add `projects.getProjectColaboratorsPage` for manual pagination.
+
+- dfc4f2e: Add `user.getProductivityStats`, with completed task counts by day and week, karma, goals and streaks.
+- 8481d16: Add `projects.searchProjects`, `sections.searchSections` and `labels.searchLabels`, to find projects, sections and labels by name, and `searchProjectsPage`, `searchSectionsPage` and `searchLabelsPage` for manual pagination.
+- 7eaf658: Add `labels.getSharedLabels` (and `getSharedLabelsPage`), `labels.renameSharedLabel` and `labels.removeSharedLabel`, to list, rename and remove the shared labels of active tasks.
+- d59ef7c: Add `deadlineDate` to `createTask` and `updateTask`, to set the deadline of a task. In `updateTask`, `null` removes it.
+- 06156e1: Add the `uploads` namespace: `uploadFile` uploads a file, ready to be the `attachment` of a comment, and `deleteUpload` deletes it.
+
+### Patch Changes
+
+- 8e7eaba: Add the missing MIT `LICENSE` file, now included in the npm package.
+- ff92818: Empty filters now throw. They were ignored before, so the method returned everything in the account.
+
+  - An empty ID or label (`''` or `null`) in `getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getSections`, `getReminders` and their `Page` variants throws a `TodoistError` before the request. `undefined` still means "no filter".
+  - `getTasks({ ids: [] })` and `getTasksPage({ ids: [] })` return an empty result without calling the API. A list with an empty ID throws.
+  - `moveTask` throws when no destination is given.
+
+- 679fd97: Escape IDs in request URLs, so an ID with characters such as `/` or `?` can no longer change which endpoint is called. An ID that cannot be used in a URL (`.`, `..` or malformed text) now throws a `TodoistError` before any request.
+- e3ad00a: Improve the JSDoc of the whole public API, shown in the editor: examples, the errors that each method throws, how to paginate, and descriptions of the fields that are not obvious.
+- 9b60645: Fix the declared type of `getProjectPermissions`: `actions` is now `string[]`, and `name` accepts every role in the API spec and unknown ones. The declared type changes; the returned value does not.
+
 ## 0.2.0
 
 ### Minor Changes
