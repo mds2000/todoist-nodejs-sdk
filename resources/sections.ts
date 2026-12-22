@@ -11,10 +11,12 @@ import {
   type GetSectionsPageRequest,
   type GetSectionsRequest,
   type Paginated,
+  type SearchSectionsPageRequest,
+  type SearchSectionsRequest,
   type Section,
   type UpdateSectionRequest,
 } from '../types';
-import { validateFilters } from '../validation';
+import { validateFilters, validateQuery } from '../validation';
 
 export const createSectionsResource = (http: HttpClient) => {
   const sections = {
@@ -63,6 +65,47 @@ export const createSectionsResource = (http: HttpClient) => {
       });
       // `has_more` is not needed: the API omits `next_cursor` when there is no next page.
       return mapPage({ results: response.sections ?? [], next_cursor: response.next_cursor ?? null }, mapSection);
+    },
+    /**
+     * Searches active sections by name in one project or in all of them and returns every match (all pages), or at most
+     * `limit` sections. Case-insensitive; `*` in `query` is a wildcard.
+     *
+     * Throws `TodoistError` without calling the API when `query` is missing, empty or too long, `projectId` is empty or
+     * `limit` is not a positive integer, and with `status` when the API rejects the request, such as 401 for an invalid
+     * token.
+     *
+     * @example
+     * const sections = await todoist.sections.searchSections({ query: 'Week *', projectId: 'project-id' });
+     */
+    searchSections: async (request: SearchSectionsRequest): Promise<Section[]> => {
+      validateQuery(request, 'searchSections');
+      validateFilters(request, ['projectId'], 'searchSections');
+
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => sections.searchSectionsPage({ ...filters, cursor, limit }), maxResults);
+    },
+    /**
+     * Returns one page of the active sections whose name matches `query`. To get the next page, pass `nextCursor` back
+     * as `cursor` with the same filters; it is `null` on the last page.
+     *
+     * Throws `TodoistError` in the same cases as `searchSections`, except that the API checks `limit` (200 at most).
+     *
+     * @example
+     * const { results, nextCursor } = await todoist.sections.searchSectionsPage({
+     *   query: 'Week *',
+     *   projectId: 'project-id',
+     * });
+     */
+    searchSectionsPage: async (request: SearchSectionsPageRequest): Promise<Paginated<Section>> => {
+      validateQuery(request, 'searchSectionsPage');
+      validateFilters(request, ['projectId'], 'searchSectionsPage');
+
+      const response = await http.callTodoistApi<RawPage<RawSection>>({
+        resource: `${resources.sections}/search`,
+        method: Method.Get,
+        query: { query: request.query, project_id: request.projectId, cursor: request.cursor, limit: request.limit },
+      });
+      return mapPage(response, mapSection);
     },
     /** Creates a section in a project and returns it. */
     createSection: async (request: CreateSectionRequest): Promise<Section> => {

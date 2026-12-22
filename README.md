@@ -77,8 +77,8 @@ console.log(stats.karma, stats.goals.currentDailyStreak.count);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -96,6 +96,20 @@ do {
 ```
 
 Only an omitted or `undefined` filter means "no filter". An empty ID or label, such as `getTasks({ projectId: '' })`, throws a `TodoistError`, and `getTasks({ ids: [] })` returns no tasks without calling the API.
+
+### Search by name
+
+```typescript
+// Case-insensitive. `*` is a wildcard; without it, the query must match the whole name
+const clientProjects = await todoist.projects.searchProjects({ query: 'Client *' });
+const weekSections = await todoist.sections.searchSections({ query: 'Week *', projectId: 'project-id' });
+const reviewLabels = await todoist.labels.searchLabels({ query: '*-review' });
+
+// Write \* for a literal asterisk (the backslash is doubled in a JavaScript string)
+const drafts = await todoist.projects.searchProjects({ query: 'Draft\\*' });
+```
+
+Projects and sections are searched among the active ones only. A query has 1024 characters at most.
 
 ### Labels
 
@@ -408,6 +422,8 @@ new Todoist({ apiKey: string });
 - `getProjectById(projectId: string): Promise<Project>`
 - `getArchivedProjects(request?: { limit? }): Promise<Project[]>`
 - `getArchivedProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
+- `searchProjects(request: { query, limit? }): Promise<Project[]>`
+- `searchProjectsPage(request: { query, cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectColaborators(request: { projectId, publicKey?, limit? }): Promise<ProjectColaborator[]>`
 - `getProjectColaboratorsPage(request: { projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
@@ -423,6 +439,8 @@ new Todoist({ apiKey: string });
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
 - `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
+- `searchSections(request: { query, projectId?, limit? }): Promise<Section[]>`
+- `searchSectionsPage(request: { query, projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
@@ -434,6 +452,8 @@ new Todoist({ apiKey: string });
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `searchLabels(request: { query, limit? }): Promise<Label[]>`
+- `searchLabelsPage(request: { query, cursor?, limit? }): Promise<Paginated<Label>>`
 - `getLabelById(labelId: string): Promise<Label>`
 - `createLabel(request: CreateLabelRequest): Promise<Label>`
 - `updateLabel(request: UpdateLabelRequest): Promise<Label>`

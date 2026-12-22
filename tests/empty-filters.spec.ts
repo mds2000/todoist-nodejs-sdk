@@ -3,6 +3,7 @@ import { Todoist, TodoistError } from '../index';
 import { calledUrl, noContentResponse, okResponse } from './helpers';
 
 const byFilter = { query: 'today' };
+const byName = { query: 'Week *' };
 const completed = { sortBy: 'completionDate', since: '2025-01-01T00:00:00Z', until: '2025-02-01T00:00:00Z' };
 
 /** Every list method with optional filters: resource, method, required arguments and filters. */
@@ -15,6 +16,8 @@ const listMethods: [string, string, object, string[]][] = [
   ['tasks', 'getCompletedTasksPage', completed, ['projectId', 'sectionId']],
   ['sections', 'getSections', {}, ['projectId']],
   ['sections', 'getSectionsPage', {}, ['projectId']],
+  ['sections', 'searchSections', byName, ['projectId']],
+  ['sections', 'searchSectionsPage', byName, ['projectId']],
   ['reminders', 'getReminders', {}, ['taskId']],
   ['reminders', 'getRemindersPage', {}, ['taskId']],
 ];

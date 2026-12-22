@@ -10,8 +10,11 @@ import {
   type GetLabelsRequest,
   type Label,
   type Paginated,
+  type SearchLabelsPageRequest,
+  type SearchLabelsRequest,
   type UpdateLabelRequest,
 } from '../types';
+import { validateQuery } from '../validation';
 
 export const createLabelsResource = (http: HttpClient) => {
   const labels = {
@@ -24,6 +27,41 @@ export const createLabelsResource = (http: HttpClient) => {
         resource: resources.labels,
         method: Method.Get,
         query: { cursor: request.cursor, limit: request.limit },
+      });
+      return mapPage(response, mapLabel);
+    },
+    /**
+     * Searches personal labels by name and returns every match (all pages), or at most `limit` labels, sorted by
+     * `orderKey`. Case-insensitive; `*` in `query` is a wildcard.
+     *
+     * Throws `TodoistError` without calling the API when `query` is missing, empty or too long or `limit` is not a
+     * positive integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
+     *
+     * @example
+     * const labels = await todoist.labels.searchLabels({ query: 'priority-*', limit: 10 });
+     */
+    searchLabels: async (request: SearchLabelsRequest): Promise<Label[]> => {
+      validateQuery(request, 'searchLabels');
+
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => labels.searchLabelsPage({ ...filters, cursor, limit }), maxResults);
+    },
+    /**
+     * Returns one page of the personal labels whose name matches `query`, sorted by `orderKey`. To get the next page,
+     * pass `nextCursor` back as `cursor` with the same filters; it is `null` on the last page.
+     *
+     * Throws `TodoistError` in the same cases as `searchLabels`, except that the API checks `limit` (200 at most).
+     *
+     * @example
+     * const { results, nextCursor } = await todoist.labels.searchLabelsPage({ query: 'priority-*', limit: 10 });
+     */
+    searchLabelsPage: async (request: SearchLabelsPageRequest): Promise<Paginated<Label>> => {
+      validateQuery(request, 'searchLabelsPage');
+
+      const response = await http.callTodoistApi<RawPage<RawLabel>>({
+        resource: `${resources.labels}/search`,
+        method: Method.Get,
+        query: { query: request.query, cursor: request.cursor, limit: request.limit },
       });
       return mapPage(response, mapLabel);
     },

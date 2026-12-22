@@ -19,7 +19,7 @@ import {
   type Task,
   type UpdateTaskRequest,
 } from '../types';
-import { validateFilters } from '../validation';
+import { validateFilters, validateQuery } from '../validation';
 
 const validateTasksRequest = (request: GetTasksPageRequest, method: string): void => {
   validateFilters(request, ['projectId', 'sectionId', 'parentId', 'label'], method);
@@ -29,13 +29,8 @@ const validateTasksRequest = (request: GetTasksPageRequest, method: string): voi
   }
 };
 
-const validateFilterRequest = (request: GetTasksByFilterRequest | undefined, method: string): void => {
-  if (!request?.query) {
-    throw new TodoistError(`query is required to ${method}`);
-  }
-  if (request.query.length > 1024) {
-    throw new TodoistError('query must be at most 1024 characters');
-  }
+const validateFilterRequest = (request: GetTasksByFilterRequest, method: string): void => {
+  validateQuery(request, method);
   validateFilters(request, ['projectId', 'sectionId', 'parentId'], method);
 };
 
