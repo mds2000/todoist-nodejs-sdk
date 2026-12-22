@@ -25,7 +25,7 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 - `mappers/<resource>.ts`: raw API response to public type.
 - `raw.ts`: aliases for the raw API types. Internal.
 - `pagination.ts`: `collectAllPages`.
-- `validation.ts`: `validateFilters`, for the optional filters of list methods. Internal.
+- `validation.ts`: `validateFilters`, for the optional filters of list methods, and `validateQuery`. Internal.
 - `generated/todoist-api.ts`: generated and about 18,000 lines. Never edit it; search it by `operationId` or schema name instead of reading it whole.
 - `api-coverage.json`: every API operation, either `supported` (SDK method), `tracked` (issue number) or `notPlanned`.
 

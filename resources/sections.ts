@@ -16,7 +16,7 @@ import {
   type Section,
   type UpdateSectionRequest,
 } from '../types';
-import { validateFilters } from '../validation';
+import { validateFilters, validateQuery } from '../validation';
 
 export const createSectionsResource = (http: HttpClient) => {
   const sections = {
@@ -70,16 +70,15 @@ export const createSectionsResource = (http: HttpClient) => {
      * Searches active sections by name in one project or in all of them and returns every match (all pages), or at most
      * `limit` sections. Case-insensitive; `*` in `query` is a wildcard.
      *
-     * Throws `TodoistError` without calling the API when `query` is missing or empty, `projectId` is empty or `limit`
-     * is not a positive integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
+     * Throws `TodoistError` without calling the API when `query` is missing, empty or too long, `projectId` is empty or
+     * `limit` is not a positive integer, and with `status` when the API rejects the request, such as 401 for an invalid
+     * token.
      *
      * @example
      * const sections = await todoist.sections.searchSections({ query: 'Week *', projectId: 'project-id' });
      */
     searchSections: async (request: SearchSectionsRequest): Promise<Section[]> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to searchSections');
-      }
+      validateQuery(request, 'searchSections');
       validateFilters(request, ['projectId'], 'searchSections');
 
       const { limit: maxResults, ...filters } = request;
@@ -98,9 +97,7 @@ export const createSectionsResource = (http: HttpClient) => {
      * });
      */
     searchSectionsPage: async (request: SearchSectionsPageRequest): Promise<Paginated<Section>> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to searchSectionsPage');
-      }
+      validateQuery(request, 'searchSectionsPage');
       validateFilters(request, ['projectId'], 'searchSectionsPage');
 
       const response = await http.callTodoistApi<RawPage<RawSection>>({

@@ -104,6 +104,16 @@ describe('Todoist Labels', () => {
       expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
     });
 
+    it.each(['searchLabels', 'searchLabelsPage'] as const)('%s accepts at most 1024 characters', async (method) => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      await todoist.labels[method]({ query: 'a'.repeat(1024) });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      await expect(todoist.labels[method]({ query: 'a'.repeat(1025) })).rejects.toThrow(
+        'query must be at most 1024 characters',
+      );
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
     it.each(['searchLabels', 'searchLabelsPage'] as const)('%s requires query', async (method) => {
       for (const request of [undefined, {}, { query: '' }, { query: null }]) {
         await expect(todoist.labels[method](request as any)).rejects.toThrow(

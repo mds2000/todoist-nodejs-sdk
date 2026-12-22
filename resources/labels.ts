@@ -14,6 +14,7 @@ import {
   type SearchLabelsRequest,
   type UpdateLabelRequest,
 } from '../types';
+import { validateQuery } from '../validation';
 
 export const createLabelsResource = (http: HttpClient) => {
   const labels = {
@@ -33,16 +34,14 @@ export const createLabelsResource = (http: HttpClient) => {
      * Searches personal labels by name and returns every match (all pages), or at most `limit` labels, sorted by
      * `orderKey`. Case-insensitive; `*` in `query` is a wildcard.
      *
-     * Throws `TodoistError` without calling the API when `query` is missing or empty or `limit` is not a positive
-     * integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
+     * Throws `TodoistError` without calling the API when `query` is missing, empty or too long or `limit` is not a
+     * positive integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
      *
      * @example
      * const labels = await todoist.labels.searchLabels({ query: 'priority-*', limit: 10 });
      */
     searchLabels: async (request: SearchLabelsRequest): Promise<Label[]> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to searchLabels');
-      }
+      validateQuery(request, 'searchLabels');
 
       const { limit: maxResults, ...filters } = request;
       return collectAllPages((cursor, limit) => labels.searchLabelsPage({ ...filters, cursor, limit }), maxResults);
@@ -57,9 +56,7 @@ export const createLabelsResource = (http: HttpClient) => {
      * const { results, nextCursor } = await todoist.labels.searchLabelsPage({ query: 'priority-*', limit: 10 });
      */
     searchLabelsPage: async (request: SearchLabelsPageRequest): Promise<Paginated<Label>> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to searchLabelsPage');
-      }
+      validateQuery(request, 'searchLabelsPage');
 
       const response = await http.callTodoistApi<RawPage<RawLabel>>({
         resource: `${resources.labels}/search`,

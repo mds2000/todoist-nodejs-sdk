@@ -20,6 +20,7 @@ import {
   type SearchProjectsRequest,
   type UpdateProjectRequest,
 } from '../types';
+import { validateQuery } from '../validation';
 
 export const createProjectsResource = (http: HttpClient) => {
   const projects = {
@@ -63,16 +64,14 @@ export const createProjectsResource = (http: HttpClient) => {
      * Searches active projects by name and returns every match (all pages), or at most `limit` projects.
      * Case-insensitive; `*` in `query` is a wildcard.
      *
-     * Throws `TodoistError` without calling the API when `query` is missing or empty or `limit` is not a positive
-     * integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
+     * Throws `TodoistError` without calling the API when `query` is missing, empty or too long or `limit` is not a
+     * positive integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
      *
      * @example
      * const projects = await todoist.projects.searchProjects({ query: 'Client *', limit: 10 });
      */
     searchProjects: async (request: SearchProjectsRequest): Promise<Project[]> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to searchProjects');
-      }
+      validateQuery(request, 'searchProjects');
 
       const { limit: maxResults, ...filters } = request;
       return collectAllPages((cursor, limit) => projects.searchProjectsPage({ ...filters, cursor, limit }), maxResults);
@@ -87,9 +86,7 @@ export const createProjectsResource = (http: HttpClient) => {
      * const { results, nextCursor } = await todoist.projects.searchProjectsPage({ query: 'Client *', limit: 10 });
      */
     searchProjectsPage: async (request: SearchProjectsPageRequest): Promise<Paginated<Project>> => {
-      if (!request?.query) {
-        throw new TodoistError('query is required to searchProjectsPage');
-      }
+      validateQuery(request, 'searchProjectsPage');
 
       const response = await http.callTodoistApi<RawPage<RawProject>>({
         resource: `${resources.projects}/search`,
