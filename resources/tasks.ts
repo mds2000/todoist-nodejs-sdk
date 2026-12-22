@@ -19,14 +19,24 @@ import {
   type Task,
   type UpdateTaskRequest,
 } from '../types';
+import { validateFilters } from '../validation';
 
-const validateFilterQuery = (request: { query?: string } | undefined, method: string): void => {
+const validateTasksRequest = (request: GetTasksPageRequest, method: string): void => {
+  validateFilters(request, ['projectId', 'sectionId', 'parentId', 'label'], method);
+  // `ids: []` is valid and matches nothing, but an empty ID in the list is a mistake.
+  if (request.ids !== undefined && (!request.ids || request.ids.some((id) => !id))) {
+    throw new TodoistError(`ids must not be empty in ${method}`);
+  }
+};
+
+const validateFilterRequest = (request: GetTasksByFilterRequest | undefined, method: string): void => {
   if (!request?.query) {
     throw new TodoistError(`query is required to ${method}`);
   }
   if (request.query.length > 1024) {
     throw new TodoistError('query must be at most 1024 characters');
   }
+  validateFilters(request, ['projectId', 'sectionId', 'parentId'], method);
 };
 
 const validateCompletedTasksRequest = (request: GetCompletedTasksRequest, method: string): void => {
@@ -35,15 +45,25 @@ const validateCompletedTasksRequest = (request: GetCompletedTasksRequest, method
       throw new TodoistError(`${field} is required to ${method}`);
     }
   }
+  validateFilters(request, ['projectId', 'sectionId'], method);
 };
 
 export const createTasksResource = (http: HttpClient) => {
   const tasks = {
     /** Returns every matching task (all pages), or at most `limit` tasks. */
-    getTasks: async ({ limit: maxResults, ...filters }: GetTasksRequest = {}): Promise<Task[]> =>
-      collectAllPages((cursor, limit) => tasks.getTasksPage({ ...filters, cursor, limit }), maxResults),
+    getTasks: async (request: GetTasksRequest = {}): Promise<Task[]> => {
+      validateTasksRequest(request, 'getTasks');
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => tasks.getTasksPage({ ...filters, cursor, limit }), maxResults);
+    },
     /** Returns one page of tasks. */
     getTasksPage: async (request: GetTasksPageRequest = {}): Promise<Paginated<Task>> => {
+      validateTasksRequest(request, 'getTasksPage');
+      // The API would read an empty list as "no filter" and return every task.
+      if (request.ids?.length === 0) {
+        return { results: [], nextCursor: null };
+      }
+
       const response = await http.callTodoistApi<RawPage<RawTask>>({
         resource: resources.tasks,
         method: Method.Get,
@@ -52,7 +72,7 @@ export const createTasksResource = (http: HttpClient) => {
           section_id: request.sectionId,
           parent_id: request.parentId,
           label: request.label,
-          ids: request.ids?.length ? request.ids.join(',') : undefined,
+          ids: request.ids?.join(','),
           cursor: request.cursor,
           limit: request.limit,
         },
@@ -135,13 +155,13 @@ export const createTasksResource = (http: HttpClient) => {
     },
     /** Returns every task matching a filter query (all pages), or at most `limit` tasks. */
     getTasksByFilter: async (request: GetTasksByFilterRequest): Promise<Task[]> => {
-      validateFilterQuery(request, 'getTasksByFilter');
+      validateFilterRequest(request, 'getTasksByFilter');
       const { limit: maxResults, ...filters } = request;
       return collectAllPages((cursor, limit) => tasks.getTasksByFilterPage({ ...filters, cursor, limit }), maxResults);
     },
     /** Returns one page of tasks matching a filter query. */
     getTasksByFilterPage: async (request: GetTasksByFilterPageRequest): Promise<Paginated<Task>> => {
-      validateFilterQuery(request, 'getTasksByFilterPage');
+      validateFilterRequest(request, 'getTasksByFilterPage');
 
       const response = await http.callTodoistApi<RawPage<RawTask>>({
         resource: `${resources.tasks}/filter`,
@@ -198,10 +218,13 @@ export const createTasksResource = (http: HttpClient) => {
         method: Method.Post,
       });
     },
-    /** Moves a task to another project, section or parent task. */
+    /** Moves a task to another project, section or parent task. Needs a destination. */
     moveTask: async (request: MoveTaskRequest): Promise<void> => {
       if (!request.taskId) {
         throw new TodoistError('taskId is required to moveTask');
+      }
+      if (!request.projectId && !request.sectionId && !request.parentId) {
+        throw new TodoistError('projectId, sectionId or parentId is required to moveTask');
       }
 
       await http.callTodoistApi({

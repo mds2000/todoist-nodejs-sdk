@@ -14,14 +14,20 @@ import {
   type Section,
   type UpdateSectionRequest,
 } from '../types';
+import { validateFilters } from '../validation';
 
 export const createSectionsResource = (http: HttpClient) => {
   const sections = {
     /** Returns every section (all pages), or at most `limit` sections. */
-    getSections: async ({ limit: maxResults, ...filters }: GetSectionsRequest = {}): Promise<Section[]> =>
-      collectAllPages((cursor, limit) => sections.getSectionsPage({ ...filters, cursor, limit }), maxResults),
+    getSections: async (request: GetSectionsRequest = {}): Promise<Section[]> => {
+      validateFilters(request, ['projectId'], 'getSections');
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => sections.getSectionsPage({ ...filters, cursor, limit }), maxResults);
+    },
     /** Returns one page of sections. */
     getSectionsPage: async (request: GetSectionsPageRequest = {}): Promise<Paginated<Section>> => {
+      validateFilters(request, ['projectId'], 'getSectionsPage');
+
       const response = await http.callTodoistApi<RawPage<RawSection>>({
         resource: resources.sections,
         method: Method.Get,

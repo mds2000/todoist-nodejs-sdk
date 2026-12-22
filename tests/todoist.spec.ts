@@ -52,6 +52,7 @@ describe('Todoist Class', () => {
       expect(typeof todoist.projects.getArchivedProjects).toBe('function');
       expect(typeof todoist.projects.getArchivedProjectsPage).toBe('function');
       expect(typeof todoist.projects.getProjectColaborators).toBe('function');
+      expect(typeof todoist.projects.getProjectColaboratorsPage).toBe('function');
       expect(typeof todoist.projects.getProjectPermissions).toBe('function');
       expect(typeof todoist.projects.createProject).toBe('function');
       expect(typeof todoist.projects.updateProject).toBe('function');

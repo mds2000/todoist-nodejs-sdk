@@ -73,7 +73,7 @@ export interface GetTasksRequest extends ListRequest {
   parentId?: string;
   /** Filter by label name. */
   label?: string;
-  /** Sent as a comma-separated list. */
+  /** Sent as a comma-separated list. An empty list returns no tasks, without calling the API. */
   ids?: string[];
 }
 

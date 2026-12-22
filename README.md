@@ -66,8 +66,8 @@ console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -83,6 +83,8 @@ do {
   cursor = page.nextCursor ?? undefined;
 } while (cursor);
 ```
+
+Only an omitted or `undefined` filter means "no filter". An empty ID or label, such as `getTasks({ projectId: '' })`, throws a `TodoistError`, and `getTasks({ ids: [] })` returns no tasks without calling the API.
 
 ### Labels
 
@@ -169,7 +171,7 @@ const activeProject = await todoist.projects.unarchiveProject('project-id');
 // Delete a project and all of its sections and tasks
 await todoist.projects.deleteProject('project-id');
 
-// Get project collaborators
+// Get every collaborator of a project
 const collaborators = await todoist.projects.getProjectColaborators({
   projectId: 'project-id',
 });
@@ -394,7 +396,8 @@ new Todoist({ apiKey: string });
 - `getProjectById(projectId: string): Promise<Project>`
 - `getArchivedProjects(request?: { limit? }): Promise<Project[]>`
 - `getArchivedProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
-- `getProjectColaborators(request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]>`
+- `getProjectColaborators(request: { projectId, publicKey?, limit? }): Promise<ProjectColaborator[]>`
+- `getProjectColaboratorsPage(request: { projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
