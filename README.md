@@ -66,8 +66,8 @@ console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -322,6 +322,33 @@ const updatedReminder = await todoist.reminders.updateReminder({
 await todoist.reminders.deleteReminder('reminder-id');
 ```
 
+### Activity log
+
+What happened to projects, sections, tasks and comments. The user's Todoist plan decides whether the log is available and how many days of history it keeps. The log can be very long, so set a date range or a `limit`.
+
+```typescript
+// Tasks completed in January
+const completed = await todoist.activities.getActivities({
+  objectType: 'task',
+  eventType: 'completed',
+  dateFrom: '2026-01-01T00:00:00Z',
+  dateTo: '2026-02-01T00:00:00Z', // exclusive
+});
+// [{ objectType: 'task', objectId, eventType: 'completed', eventDate, extraData: { content, ... }, ... }, ...]
+
+// At most 20 events of a project: deleted tasks and added comments
+const events = await todoist.activities.getActivities({
+  parentProjectId: 'project-id',
+  objectEventTypes: [
+    { objectType: 'task', eventType: 'deleted' },
+    { objectType: 'comment', eventType: 'added' },
+  ],
+  limit: 20,
+});
+```
+
+The API calls tasks `item` and comments `note`. The SDK uses `task` and `comment`, both in filters and in results.
+
 ### Error Handling
 
 ```typescript
@@ -461,6 +488,11 @@ new Todoist({ apiKey: string });
 - `createReminder(request: CreateReminderRequest): Promise<Reminder>`
 - `updateReminder(request: UpdateReminderRequest): Promise<Reminder>`
 - `deleteReminder(reminderId: string): Promise<void>`
+
+##### Activities
+
+- `getActivities(request?: GetActivitiesRequest): Promise<ActivityEvent[]>`
+- `getActivitiesPage(request?: GetActivitiesPageRequest): Promise<Paginated<ActivityEvent>>`
 
 ## TypeScript Support
 

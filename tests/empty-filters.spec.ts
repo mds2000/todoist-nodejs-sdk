@@ -5,6 +5,19 @@ import { calledUrl, noContentResponse, okResponse } from './helpers';
 const byFilter = { query: 'today' };
 const completed = { sortBy: 'completionDate', since: '2025-01-01T00:00:00Z', until: '2025-02-01T00:00:00Z' };
 
+const activityFilters = [
+  'objectType',
+  'objectId',
+  'eventType',
+  'objectEventTypes',
+  'parentProjectId',
+  'parentTaskId',
+  'initiatorId',
+  'hasInitiator',
+  'dateFrom',
+  'dateTo',
+];
+
 /** Every list method with optional filters: resource, method, required arguments and filters. */
 const listMethods: [string, string, object, string[]][] = [
   ['tasks', 'getTasks', {}, ['projectId', 'sectionId', 'parentId', 'label']],
@@ -17,6 +30,8 @@ const listMethods: [string, string, object, string[]][] = [
   ['sections', 'getSectionsPage', {}, ['projectId']],
   ['reminders', 'getReminders', {}, ['taskId']],
   ['reminders', 'getRemindersPage', {}, ['taskId']],
+  ['activities', 'getActivities', {}, activityFilters],
+  ['activities', 'getActivitiesPage', {}, activityFilters],
 ];
 
 const filterCases = listMethods.flatMap(([resource, method, required, filters]) =>

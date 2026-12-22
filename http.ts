@@ -9,6 +9,7 @@ export const resources = {
   labels: 'labels',
   notes: 'notes',
   reminders: 'reminders',
+  activities: 'activities',
   events: 'events',
   comments: 'comments',
   user: 'user',
