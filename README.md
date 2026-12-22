@@ -17,8 +17,8 @@ npm install todoist-nodejs-sdk
 
 ### 1. Get Your API Token
 
-1. Go to [Todoist Settings](https://todoist.com/prefs/integrations)
-2. Scroll down to "API token" and copy your token
+1. Open the [Developer tab of the Todoist settings](https://app.todoist.com/app/settings/integrations/developer)
+2. Copy your API token
 
 ### 2. Basic Usage
 
@@ -52,12 +52,22 @@ for (const task of today) {
 }
 ```
 
+### Authenticated user
+
+```typescript
+// Check a token and get your own user ID
+const user = await todoist.user.getUser();
+console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
+```
+
+`getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getProjects`, `getArchivedProjects`, `getSections`, `getLabels`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getLabelsPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -83,6 +93,48 @@ const labels = await todoist.labels.getLabels();
 
 // Or one page at a time
 const { results, nextCursor } = await todoist.labels.getLabelsPage({ limit: 50 });
+
+// Get a specific label
+const label = await todoist.labels.getLabelById('label-id');
+
+// Create a label
+const newLabel = await todoist.labels.createLabel({
+  name: 'errands',
+  color: 'berry_red',
+  isFavorite: true,
+});
+
+// Update a label (only the fields you pass change)
+const updatedLabel = await todoist.labels.updateLabel({
+  labelId: 'label-id',
+  isFavorite: false,
+});
+
+// Delete a label (also removes it from every task)
+await todoist.labels.deleteLabel('label-id');
+```
+
+### Comments
+
+```typescript
+// Every comment of a task (or of a project, with projectId instead of taskId)
+const comments = await todoist.comments.getComments({ taskId: 'task-id' });
+
+// Add a comment. Pass exactly one of taskId and projectId
+const comment = await todoist.comments.createComment({
+  taskId: 'task-id',
+  content: 'The agenda is **ready**',
+  attachment: {
+    fileName: 'agenda.pdf',
+    fileType: 'application/pdf',
+    fileUrl: 'https://example.com/agenda.pdf',
+  },
+});
+
+// Get, edit and delete a comment
+const sameComment = await todoist.comments.getCommentById(comment.id);
+await todoist.comments.updateComment({ commentId: comment.id, content: 'The agenda has changed' });
+await todoist.comments.deleteComment(comment.id);
 ```
 
 ### Project Management
@@ -110,6 +162,13 @@ const updatedProject = await todoist.projects.updateProject({
   isFavorite: false,
 });
 
+// Archive a project, and make it active again
+const archivedProject = await todoist.projects.archiveProject('project-id');
+const activeProject = await todoist.projects.unarchiveProject('project-id');
+
+// Delete a project and all of its sections and tasks
+await todoist.projects.deleteProject('project-id');
+
 // Get project collaborators
 const collaborators = await todoist.projects.getProjectColaborators({
   projectId: 'project-id',
@@ -117,6 +176,22 @@ const collaborators = await todoist.projects.getProjectColaborators({
 
 // Get project permissions
 const permissions = await todoist.projects.getProjectPermissions();
+```
+
+### Sections
+
+```typescript
+// Get every active section in a project
+const sections = await todoist.sections.getSections({ projectId: 'project-id' });
+
+// Archive a section
+const archivedSection = await todoist.sections.archiveSection('section-id');
+
+// Get every archived section in a project, most recently archived first
+const archivedSections = await todoist.sections.getArchivedSections({ projectId: 'project-id' });
+
+// Make an archived section active again
+const activeSection = await todoist.sections.unarchiveSection('section-id');
 ```
 
 ### Task Management
@@ -155,9 +230,11 @@ const newTask = await todoist.tasks.createTask({
 // Get a specific task by ID
 const task = await todoist.tasks.getTaskById('task-id');
 
-// Get completed tasks
+// Get completed tasks (since and until are required, at most 3 months apart)
 const completedTasks = await todoist.tasks.getCompletedTasks({
   sortBy: 'completionDate',
+  since: '2025-01-01T00:00:00Z',
+  until: '2025-02-01T00:00:00Z',
   projectId: 'project-id',
   limit: 10,
 });
@@ -198,6 +275,38 @@ await todoist.tasks.closeTask('task-id');
 await todoist.tasks.deleteTask('task-id');
 ```
 
+### Reminders
+
+Which reminders you can add depends on the user's Todoist plan. When the plan does not allow one, the API responds with status 403 and `errorTag` `PREMIUM_ONLY`.
+
+```typescript
+// Get every reminder of a task
+const reminders = await todoist.reminders.getReminders({ taskId: 'task-id' });
+
+// Remind 30 minutes before the task is due (0 = at the due time). The task needs a due date with a time
+const relativeReminder = await todoist.reminders.createReminder({
+  type: 'relative',
+  taskId: 'task-id',
+  minuteOffset: 30,
+});
+
+// Remind at a fixed date and time
+const absoluteReminder = await todoist.reminders.createReminder({
+  type: 'absolute',
+  taskId: 'task-id',
+  due: { date: '2025-02-12T09:00:00', timezone: 'Europe/Madrid' }, // or { string: 'tomorrow at 9am' }
+});
+
+// Update a reminder
+const updatedReminder = await todoist.reminders.updateReminder({
+  reminderId: 'reminder-id',
+  minuteOffset: 0,
+});
+
+// Delete a reminder
+await todoist.reminders.deleteReminder('reminder-id');
+```
+
 ### Error Handling
 
 ```typescript
@@ -220,6 +329,33 @@ try {
 }
 ```
 
+### Rate Limits
+
+When Todoist rate-limits a request, the SDK throws a `TodoistError` with `status` 429 and, when the API provides it, `retryAfter` in seconds. It does not retry for you:
+
+```typescript
+const withRetry = async <T>(call: () => Promise<T>, maxRetries = 3): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      const rateLimited = error instanceof TodoistError && error.status === 429;
+      if (!rateLimited || attempt >= maxRetries) throw error;
+      const seconds = error.retryAfter ?? 2 ** attempt;
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    }
+  }
+};
+
+const tasks = await withRetry(() => todoist.tasks.getTasks());
+```
+
+- Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
+- List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
+- Other limits: 1 MiB per request body and 15 seconds of processing per request.
+
+See [Request limits](https://developer.todoist.com/api/v1/request-limits.md) in the Todoist documentation for the current values.
+
 ## API Reference
 
 ### Todoist Class
@@ -234,6 +370,10 @@ new Todoist({ apiKey: string });
 
 #### Methods
 
+##### User
+
+- `getUser(): Promise<User>`
+
 ##### Projects
 
 - `getProjects(request?: { limit? }): Promise<Project[]>`
@@ -245,20 +385,40 @@ new Todoist({ apiKey: string });
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
+- `archiveProject(projectId: string): Promise<Project>`
+- `unarchiveProject(projectId: string): Promise<Project>`
+- `deleteProject(projectId: string): Promise<void>`
 
 ##### Sections
 
 - `getSections(request?: { projectId?, limit? }): Promise<Section[]>`
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
+- `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
+- `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
+- `archiveSection(sectionId: string): Promise<Section>`
+- `unarchiveSection(sectionId: string): Promise<Section>`
 - `deleteSection(sectionId: string): Promise<void>`
 
 ##### Labels
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `getLabelById(labelId: string): Promise<Label>`
+- `createLabel(request: CreateLabelRequest): Promise<Label>`
+- `updateLabel(request: UpdateLabelRequest): Promise<Label>`
+- `deleteLabel(labelId: string): Promise<void>`
+
+##### Comments
+
+- `getComments(request: { taskId | projectId, limit? }): Promise<Comment[]>`
+- `getCommentsPage(request: { taskId | projectId, cursor?, limit? }): Promise<Paginated<Comment>>`
+- `getCommentById(commentId: string): Promise<Comment>`
+- `createComment(request: CreateCommentRequest): Promise<Comment>`
+- `updateComment(request: UpdateCommentRequest): Promise<Comment>`
+- `deleteComment(commentId: string): Promise<void>`
 
 ##### Tasks
 
@@ -267,6 +427,7 @@ new Todoist({ apiKey: string });
 - `createTask(request: CreateTaskRequest): Promise<Task>`
 - `getTaskById(taskId: string): Promise<Task>`
 - `getCompletedTasks(request: GetCompletedTasksRequest): Promise<CompletedTask[]>`
+- `getCompletedTasksPage(request: GetCompletedTasksPageRequest): Promise<Paginated<CompletedTask>>`
 - `getTasksByFilter(request: GetTasksByFilterRequest): Promise<Task[]>`
 - `getTasksByFilterPage(request: GetTasksByFilterPageRequest): Promise<Paginated<Task>>`
 - `quickAddTask(request: QuickAddTaskRequest): Promise<Task>`
@@ -275,6 +436,15 @@ new Todoist({ apiKey: string });
 - `moveTask(request: MoveTaskRequest): Promise<void>`
 - `updateTask(request: UpdateTaskRequest): Promise<Task>`
 - `deleteTask(taskId: string): Promise<void>`
+
+##### Reminders
+
+- `getReminders(request?: { taskId?, limit? }): Promise<Reminder[]>`
+- `getRemindersPage(request?: { taskId?, cursor?, limit? }): Promise<Paginated<Reminder>>`
+- `getReminderById(reminderId: string): Promise<Reminder>`
+- `createReminder(request: CreateReminderRequest): Promise<Reminder>`
+- `updateReminder(request: UpdateReminderRequest): Promise<Reminder>`
+- `deleteReminder(reminderId: string): Promise<void>`
 
 ## TypeScript Support
 
@@ -291,6 +461,8 @@ import {
   type Project,
   type Section,
   type Label,
+  type Comment,
+  type User,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,
@@ -319,7 +491,15 @@ const todoist = new Todoist({
 });
 ```
 
+## Using this SDK with AI coding agents
+
+The npm package ships an [`llms.txt`](llms.txt) with the whole public API and its caveats in one short file. Point your agent to `node_modules/todoist-nodejs-sdk/llms.txt`.
+
+To let an assistant manage your tasks directly, use the official [Todoist MCP server](https://developer.todoist.com/api/v1/#tag/Todoist-MCP) instead.
+
 ## Contributing
+
+Conventions, repository layout and commands are in [AGENTS.md](AGENTS.md), for both people and coding agents. Pull requests target `develop`.
 
 We welcome contributions! Here's how you can help:
 
@@ -371,6 +551,12 @@ npm run build
 ```bash
 # Type-check
 npm run lint
+
+# Formatting
+npm run format:check
+
+# Compare the SDK with the live Todoist OpenAPI spec
+npm run api:drift
 
 # Unit tests
 npm test

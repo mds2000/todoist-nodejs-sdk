@@ -1,5 +1,13 @@
 import { Project, Todoist, TodoistError } from '../index';
-import { API, calledUrl, errorResponse, okResponse, rawProject, rawWorkspaceProject } from './helpers';
+import {
+  API,
+  calledUrl,
+  errorResponse,
+  noContentResponse,
+  okResponse,
+  rawProject,
+  rawWorkspaceProject,
+} from './helpers';
 
 const expectedProject: Project = {
   id: '6Jf8VQXxpwv56VQ7',
@@ -193,10 +201,119 @@ describe('Todoist Projects', () => {
       expect(project.name).toBe('Renamed');
     });
 
+    it('createProject sends every field in snake_case, including false', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      await todoist.projects.createProject({
+        name: 'New',
+        description: '',
+        parentId: 'p1',
+        color: 'blue',
+        isFavorite: false,
+        viewStyle: 'board',
+      });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        name: 'New',
+        description: '',
+        parent_id: 'p1',
+        color: 'blue',
+        is_favorite: false,
+        view_style: 'board',
+      });
+    });
+
+    it('createProject omits undefined fields and requires name', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      await todoist.projects.createProject({ name: 'New', parentId: undefined });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'New' });
+      await expect(todoist.projects.createProject({ name: '' })).rejects.toThrow('name is required to createProject');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('updateProject sends false and empty values', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      await todoist.projects.updateProject({
+        projectId: '123',
+        description: '',
+        isFavorite: false,
+        isCollapsed: false,
+      });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        description: '',
+        is_favorite: false,
+        is_collapsed: false,
+      });
+    });
+
     it('updateProject requires projectId', async () => {
       await expect(todoist.projects.updateProject({ projectId: '' })).rejects.toThrow(
         'projectId is required to updateProject',
       );
     });
   });
+
+  describe('archiveProject / unarchiveProject', () => {
+    it('archiveProject posts without a body and maps the project', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject({ is_archived: true })));
+      const project = await todoist.projects.archiveProject('6Jf8VQXxpwv56VQ7');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/6Jf8VQXxpwv56VQ7/archive`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(project).toEqual({ ...expectedProject, isArchived: true });
+    });
+
+    it('archiveProject returns isArchived: true although the API responds with the previous state', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject({ is_archived: false })));
+      const project = await todoist.projects.archiveProject('6Jf8VQXxpwv56VQ7');
+      expect(project).toEqual({ ...expectedProject, isArchived: true });
+    });
+
+    it('archiveProject maps a workspace project', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawWorkspaceProject({ is_archived: true })));
+      const project = await todoist.projects.archiveProject('wsProject1');
+      expect(project).toMatchObject({ id: 'wsProject1', isArchived: true, workspaceId: '123456' });
+    });
+
+    it('unarchiveProject posts without a body and maps the project', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawProject()));
+      const project = await todoist.projects.unarchiveProject('6Jf8VQXxpwv56VQ7');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/6Jf8VQXxpwv56VQ7/unarchive`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(project).toEqual(expectedProject);
+    });
+
+    it('exposes the status on failure', async () => {
+      mockFetch.mockResolvedValue(errorResponse(403, { error: 'Forbidden' }));
+      await expect(todoist.projects.archiveProject('123')).rejects.toMatchObject({ status: 403 });
+      await expect(todoist.projects.unarchiveProject('123')).rejects.toMatchObject({ status: 403 });
+    });
+  });
+
+  describe('deleteProject', () => {
+    it('sends DELETE without a body and handles 204', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(todoist.projects.deleteProject('123')).resolves.toBeUndefined();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/123`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('DELETE');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+    });
+
+    it('exposes the status on failure', async () => {
+      mockFetch.mockResolvedValue(errorResponse(404, { error: 'Project not found' }));
+      await expect(todoist.projects.deleteProject('123')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  it.each(['archiveProject', 'unarchiveProject', 'deleteProject'] as const)(
+    '%s requires projectId and sends no request without it',
+    async (method) => {
+      const call = todoist.projects[method]('');
+      await expect(call).rejects.toThrow(TodoistError);
+      await expect(call).rejects.toThrow(`projectId is required to ${method}`);
+      expect(mockFetch).not.toHaveBeenCalled();
+    },
+  );
 });

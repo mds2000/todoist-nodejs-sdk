@@ -1,0 +1,109 @@
+# todoist-nodejs-sdk
+
+> Unofficial TypeScript SDK for the Todoist API v1. Zero runtime dependencies; needs a global `fetch` (Node.js 18 or later). ESM and CommonJS.
+
+```ts
+import { Todoist, TodoistError } from 'todoist-nodejs-sdk';
+
+const todoist = new Todoist({ apiKey: process.env.TODOIST_API_KEY! });
+const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' });
+```
+
+## Conventions
+
+- All fields are camelCase. IDs are strings.
+- `getX` list methods return an array with every page; `limit` caps the total. `getXPage` methods return `{ results, nextCursor }`; pass `nextCursor` back as `cursor` with the same filters. There, `limit` is the page size (50 by default, 200 at most).
+- Nullable fields are `null`, not `undefined`.
+- Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
+
+## user
+
+- `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+
+## projects
+
+- `getProjects({ limit? }?): Promise<Project[]>`
+- `getProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
+- `getArchivedProjects({ limit? }?): Promise<Project[]>`
+- `getArchivedProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
+- `getProjectById(projectId): Promise<Project>`
+- `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way; returns the first page only)
+- `getProjectPermissions(): Promise<ProjectPermissions>`
+- `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
+- `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
+- `archiveProject(projectId): Promise<Project>` (a personal project is archived only for the caller; a workspace project, for every workspace user)
+- `unarchiveProject(projectId): Promise<Project>`
+- `deleteProject(projectId): Promise<void>` (also deletes its sections and tasks)
+
+## sections
+
+- `getSections({ projectId?, limit? }?): Promise<Section[]>`
+- `getSectionsPage({ projectId?, cursor?, limit? }?): Promise<Paginated<Section>>`
+- `getArchivedSections({ projectId, limit? }): Promise<Section[]>` (most recently archived first)
+- `getArchivedSectionsPage({ projectId, cursor?, limit? }): Promise<Paginated<Section>>`
+- `getSectionById(sectionId): Promise<Section>`
+- `createSection({ name, projectId, order? }): Promise<Section>`
+- `updateSection({ sectionId, name }): Promise<Section>`
+- `archiveSection(sectionId): Promise<Section>`
+- `unarchiveSection(sectionId): Promise<Section>`
+- `deleteSection(sectionId): Promise<void>` (also deletes its tasks)
+
+## labels
+
+- `getLabels({ limit? }?): Promise<Label[]>`
+- `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
+- `getLabelById(labelId): Promise<Label>`
+- `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
+- `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
+- `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
+
+## comments
+
+List and create need exactly one of `taskId` and `projectId`.
+
+- `getComments({ taskId | projectId, limit? }): Promise<Comment[]>`
+- `getCommentsPage({ taskId | projectId, cursor?, limit? }): Promise<Paginated<Comment>>`
+- `getCommentById(commentId): Promise<Comment>`
+- `createComment({ taskId | projectId, content, attachment?, uidsToNotify? }): Promise<Comment>` (`content` has 15,000 characters at most; `uidsToNotify` takes numbers, not strings; `attachment` is `{ fileName, fileUrl, fileType, ... }`)
+- `updateComment({ commentId, content }): Promise<Comment>`
+- `deleteComment(commentId): Promise<void>`
+
+## tasks
+
+- `getTasks({ projectId?, sectionId?, parentId?, label?, ids?, limit? }?): Promise<Task[]>` (active tasks only)
+- `getTasksPage({ ...same filters, cursor?, limit? }?): Promise<Paginated<Task>>`
+- `getTasksByFilter({ query, lang?, projectId?, sectionId?, parentId?, limit? }): Promise<Task[]>` (Todoist filter syntax, 1024 characters at most)
+- `getTasksByFilterPage({ ...same filters, cursor?, limit? }): Promise<Paginated<Task>>`
+- `getTaskById(taskId): Promise<Task>`
+- `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, assigneeId?, duration?, durationUnit? }): Promise<Task>`
+- `quickAddTask({ text, note?, reminder?, autoReminder? }): Promise<Task>` (natural language: `"Call Ana tomorrow at 5pm #Work @phone p1"`)
+- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, and `duration` together with `durationUnit`)
+- `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>`
+- `closeTask(taskId): Promise<void>` (a recurring task moves to its next occurrence)
+- `reopenTask(taskId): Promise<void>`
+- `deleteTask(taskId): Promise<void>` (also deletes its subtasks)
+- `getCompletedTasks({ sortBy: 'completionDate' | 'dueDate', since, until, projectId?, sectionId?, limit?, cursor? }): Promise<CompletedTask[]>` (`since` and `until` are required at runtime, although the type marks them optional; at most 3 months apart by completion date and 6 weeks by due date)
+- `getCompletedTasksPage({ ...same filters, cursor?, limit? }): Promise<Paginated<CompletedTask>>`
+
+## reminders
+
+Availability depends on the user plan: a reminder it does not allow fails with `status` 403 and `errorTag` `PREMIUM_ONLY`. Location reminders are not supported.
+
+- `getReminders({ taskId?, limit? }?): Promise<Reminder[]>`
+- `getRemindersPage({ taskId?, cursor?, limit? }?): Promise<Paginated<Reminder>>`
+- `getReminderById(reminderId): Promise<Reminder>`
+- `createReminder({ type: 'relative', taskId, minuteOffset, service?, isUrgent?, notifyUid? }): Promise<Reminder>` (`minuteOffset` is minutes before the task due time, 0 for at the due time; the task needs a due date with a time)
+- `createReminder({ type: 'absolute', taskId, due, service?, isUrgent?, notifyUid? }): Promise<Reminder>` (`due` is `{ date?, string?, lang?, timezone?, isRecurring? }`, with `date` or `string` required, and a time)
+- `updateReminder({ reminderId, minuteOffset?, due?, service?, isUrgent?, notifyUid? }): Promise<Reminder>`
+- `deleteReminder(reminderId): Promise<void>`
+
+## Errors
+
+Every failure throws `TodoistError`, with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.
+
+Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync`, which this SDK does not use, so do not assume a number for these methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
+
+## Links
+
+- Full documentation: https://github.com/mds2000/todoist-nodejs-sdk#readme
+- Todoist API documentation: https://developer.todoist.com/llms.txt

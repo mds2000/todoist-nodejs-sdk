@@ -7,6 +7,7 @@ describe('Todoist Class', () => {
       const todoist = new Todoist({ apiKey });
 
       expect(todoist).toBeInstanceOf(Todoist);
+      expect(todoist.user).toBeDefined();
       expect(todoist.projects).toBeDefined();
       expect(todoist.sections).toBeDefined();
       expect(todoist.tasks).toBeDefined();
@@ -37,6 +38,10 @@ describe('Todoist Class', () => {
 
     beforeEach(() => {
       todoist = new Todoist({ apiKey: 'test-api-key' });
+    });
+
+    it('should expose user namespace', () => {
+      expect(typeof todoist.user.getUser).toBe('function');
     });
 
     it('should expose projects namespace', () => {
