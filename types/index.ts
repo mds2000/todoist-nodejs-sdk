@@ -6,4 +6,5 @@ export * from './projects';
 export * from './reminders';
 export * from './sections';
 export * from './tasks';
+export * from './uploads';
 export * from './user';

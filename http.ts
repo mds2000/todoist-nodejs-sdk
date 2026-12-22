@@ -12,6 +12,7 @@ export const resources = {
   events: 'events',
   comments: 'comments',
   user: 'user',
+  uploads: 'uploads',
 };
 
 export enum Method {
@@ -93,15 +94,18 @@ export class HttpClient {
       if (qs) url += `?${qs}`;
     }
 
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+
     let response: Response;
     try {
       response = await fetch(url, {
         method,
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
+          // `fetch` sets the multipart `Content-Type` itself, because it has to include the boundary.
+          ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         },
-        body: body ? JSON.stringify(body) : undefined,
+        body: isForm ? body : body ? JSON.stringify(body) : undefined,
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

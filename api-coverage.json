@@ -6,6 +6,7 @@
     "DELETE reminders/{reminder_id}": "reminders.deleteReminder",
     "DELETE sections/{section_id}": "sections.deleteSection",
     "DELETE tasks/{task_id}": "tasks.deleteTask",
+    "DELETE uploads": "uploads.deleteUpload",
     "GET comments": "comments.getComments",
     "GET comments/{comment_id}": "comments.getCommentById",
     "GET labels": "labels.getLabels",
@@ -49,12 +50,12 @@
     "POST tasks/{task_id}": "tasks.updateTask",
     "POST tasks/{task_id}/close": "tasks.closeTask",
     "POST tasks/{task_id}/move": "tasks.moveTask",
-    "POST tasks/{task_id}/reopen": "tasks.reopenTask"
+    "POST tasks/{task_id}/reopen": "tasks.reopenTask",
+    "POST uploads": "uploads.uploadFile"
   },
   "tracked": {
     "DELETE filters/{filter_id}": 32,
     "DELETE folders/{folder_id}": 33,
-    "DELETE uploads": 27,
     "GET activities": 30,
     "GET folders": 33,
     "GET folders/{folder_id}": 33,
@@ -64,8 +65,7 @@
     "POST folders": 33,
     "POST folders/{folder_id}": 33,
     "POST labels/shared/remove": 28,
-    "POST labels/shared/rename": 28,
-    "POST uploads": 27
+    "POST labels/shared/rename": 28
   },
   "notPlanned": [
     "DELETE access_tokens",
