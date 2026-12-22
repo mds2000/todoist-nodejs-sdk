@@ -2,7 +2,7 @@ import { HttpClient, Method, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapCollaborator, mapProject } from '../mappers/projects';
 import { collectAllPages } from '../pagination';
-import type { BodyKeys, RawCollaborator, RawPage, RawProject } from '../raw';
+import type { BodyKeys, JsonResponse, RawCollaborator, RawPage, RawProject } from '../raw';
 import {
   TodoistError,
   type CreateProjectRequest,
@@ -86,18 +86,18 @@ export const createProjectsResource = (http: HttpClient) => {
     },
     /** Returns the available collaborator roles and the actions each one allows. */
     getProjectPermissions: async (): Promise<ProjectPermissions> => {
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<JsonResponse<'permissions_api_v1_projects_permissions_get'>>({
         resource: `${resources.projects}/permissions`,
         method: Method.Get,
       });
       return {
-        projectCollaboratorActions: response.project_collaborator_actions.map((action: any) => ({
+        projectCollaboratorActions: response.project_collaborator_actions.map((action) => ({
           name: action.name,
-          actions: action.actions.map((a: any) => a.name),
+          actions: action.actions.map((a) => a.name),
         })),
-        workspaceCollaboratorActions: response.workspace_collaborator_actions.map((action: any) => ({
+        workspaceCollaboratorActions: response.workspace_collaborator_actions.map((action) => ({
           name: action.name,
-          actions: action.actions.map((a: any) => a.name),
+          actions: action.actions.map((a) => a.name),
         })),
       };
     },

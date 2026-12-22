@@ -53,13 +53,31 @@ export enum ProjectCollaboratorActionName {
   READ_ONLY = 'READ_ONLY',
 }
 
+/**
+ * Role name returned by `getProjectPermissions`: a known project or workspace role, or any other string,
+ * because the API can add roles.
+ */
+export type CollaboratorRoleName =
+  | ProjectCollaboratorActionName
+  | 'CREATOR'
+  | 'ADMIN'
+  | 'READ_WRITE'
+  | 'EDIT_ONLY'
+  | 'COMPLETE_ONLY'
+  | 'MEMBER'
+  | 'GUEST'
+  // `string & {}` accepts any string and keeps editor autocompletion for the names above.
+  | (string & {});
+
+/** @deprecated Not used by the SDK: `CollaboratorAction.actions` is an array of action names. */
 export interface Action {
   name: string;
 }
 
 export interface CollaboratorAction {
-  actions: Action[];
-  name: ProjectCollaboratorActionName;
+  /** Names of the actions the role allows, such as `UPDATE_ITEM`. */
+  actions: string[];
+  name: CollaboratorRoleName;
 }
 
 export interface ProjectPermissions {

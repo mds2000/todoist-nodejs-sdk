@@ -1,4 +1,4 @@
-import { Project, Todoist, TodoistError } from '../index';
+import { Project, ProjectCollaboratorActionName, ProjectPermissions, Todoist, TodoistError } from '../index';
 import {
   API,
   calledUrl,
@@ -226,14 +226,33 @@ describe('Todoist Projects', () => {
     it('gets project permissions', async () => {
       mockFetch.mockResolvedValue(
         okResponse({
-          project_collaborator_actions: [{ name: 'CREATOR', actions: [{ name: 'edit' }, { name: 'delete' }] }],
-          workspace_collaborator_actions: [{ name: 'ADMIN', actions: [{ name: 'manage' }] }],
+          project_collaborator_actions: [
+            { name: 'CREATOR', actions: [{ name: 'UPDATE_ITEM' }, { name: 'DELETE_ITEM' }] },
+            { name: 'COMPLETE_ONLY', actions: [] },
+          ],
+          workspace_collaborator_actions: [{ name: 'MEMBER', actions: [{ name: 'UPDATE_ITEM' }] }],
         }),
       );
       const permissions = await todoist.projects.getProjectPermissions();
       expect(mockFetch.mock.calls[0][0]).toBe(`${API}projects/permissions`);
-      expect(permissions.projectCollaboratorActions[0]?.actions).toContain('edit');
-      expect(permissions.workspaceCollaboratorActions).toHaveLength(1);
+      // The annotation also checks at compile time that the declared type matches the returned value.
+      const expected: ProjectPermissions = {
+        projectCollaboratorActions: [
+          { name: 'CREATOR', actions: ['UPDATE_ITEM', 'DELETE_ITEM'] },
+          { name: 'COMPLETE_ONLY', actions: [] },
+        ],
+        workspaceCollaboratorActions: [{ name: 'MEMBER', actions: ['UPDATE_ITEM'] }],
+      };
+      expect(permissions).toEqual(expected);
+    });
+
+    it('types role names as open, and comparable to ProjectCollaboratorActionName', () => {
+      type Role = ProjectPermissions['projectCollaboratorActions'][number];
+      const roles: Role[] = [
+        { name: 'SOME_FUTURE_ROLE', actions: [] },
+        { name: ProjectCollaboratorActionName.ADMIN, actions: [] },
+      ];
+      expect(roles.map((role) => role.name === ProjectCollaboratorActionName.ADMIN)).toEqual([false, true]);
     });
   });
 
