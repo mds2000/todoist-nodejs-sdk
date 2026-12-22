@@ -1,4 +1,4 @@
-import { HttpClient, Method, resources } from '../http';
+import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapLabel } from '../mappers/labels';
 import { collectAllPages } from '../pagination';
@@ -34,7 +34,7 @@ export const createLabelsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawLabel>({
-        resource: `${resources.labels}/${labelId}`,
+        resource: `${resources.labels}/${pathId(labelId)}`,
         method: Method.Get,
       });
       return mapLabel(response);
@@ -76,7 +76,7 @@ export const createLabelsResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawLabel>({
-        resource: `${resources.labels}/${request.labelId}`,
+        resource: `${resources.labels}/${pathId(request.labelId)}`,
         method: Method.Post,
         body,
       });
@@ -89,7 +89,7 @@ export const createLabelsResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.labels}/${labelId}`,
+        resource: `${resources.labels}/${pathId(labelId)}`,
         method: Method.Delete,
       });
     },

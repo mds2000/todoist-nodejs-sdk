@@ -1,4 +1,4 @@
-import { HttpClient, Method, resources } from '../http';
+import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapReminder } from '../mappers/reminders';
 import { collectAllPages } from '../pagination';
@@ -54,7 +54,7 @@ export const createRemindersResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawReminder>({
-        resource: `${resources.reminders}/${reminderId}`,
+        resource: `${resources.reminders}/${pathId(reminderId)}`,
         method: Method.Get,
       });
       return mapReminder(response);
@@ -100,7 +100,7 @@ export const createRemindersResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawReminder>({
-        resource: `${resources.reminders}/${request.reminderId}`,
+        resource: `${resources.reminders}/${pathId(request.reminderId)}`,
         method: Method.Post,
         // `undefined` fields are omitted when the body is serialized.
         body: {
@@ -120,7 +120,7 @@ export const createRemindersResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.reminders}/${reminderId}`,
+        resource: `${resources.reminders}/${pathId(reminderId)}`,
         method: Method.Delete,
       });
     },

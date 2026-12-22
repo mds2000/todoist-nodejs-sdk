@@ -1,4 +1,4 @@
-import { HttpClient, Method, resources } from '../http';
+import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
 import { mapCompletedTask, mapTask } from '../mappers/tasks';
 import { collectAllPages } from '../pagination';
@@ -116,7 +116,7 @@ export const createTasksResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawTask>({
-        resource: `${resources.tasks}/${taskId}`,
+        resource: `${resources.tasks}/${pathId(taskId)}`,
         method: Method.Get,
       });
       return mapTask(response);
@@ -203,7 +203,7 @@ export const createTasksResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.tasks}/${taskId}/reopen`,
+        resource: `${resources.tasks}/${pathId(taskId)}/reopen`,
         method: Method.Post,
       });
     },
@@ -214,7 +214,7 @@ export const createTasksResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.tasks}/${taskId}/close`,
+        resource: `${resources.tasks}/${pathId(taskId)}/close`,
         method: Method.Post,
       });
     },
@@ -228,7 +228,7 @@ export const createTasksResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.tasks}/${request.taskId}/move`,
+        resource: `${resources.tasks}/${pathId(request.taskId)}/move`,
         method: Method.Post,
         body: {
           ...(request.projectId ? { project_id: request.projectId } : {}),
@@ -244,7 +244,7 @@ export const createTasksResource = (http: HttpClient) => {
       }
 
       const response = await http.callTodoistApi<RawTask>({
-        resource: `${resources.tasks}/${request.taskId}`,
+        resource: `${resources.tasks}/${pathId(request.taskId)}`,
         method: Method.Post,
         // `undefined` fields are omitted when the body is serialized.
         body: {
@@ -271,7 +271,7 @@ export const createTasksResource = (http: HttpClient) => {
       }
 
       await http.callTodoistApi({
-        resource: `${resources.tasks}/${taskId}`,
+        resource: `${resources.tasks}/${pathId(taskId)}`,
         method: Method.Delete,
       });
     },

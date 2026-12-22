@@ -12,8 +12,8 @@ Follow the conventions in `AGENTS.md`. Copy the style of `resources/sections.ts`
 2. **Read the contract.** Find the operation by `operationId` in `generated/todoist-api.ts`: `grep -n -A40 '^    <operationId>: {' generated/todoist-api.ts`. Check parameters, body, response and status code. The spec wins over the issue; report any difference. If the operation is missing, run `npm run api:types`.
 3. **Types** in `types/<resource>.ts`. For a new resource, export the file from `types/index.ts`.
 4. **Mapper** in `mappers/<resource>.ts`, with the raw type from `raw.ts`.
-5. **Methods** in `resources/<resource>.ts`, with JSDoc. For a new resource, create `create<Resource>Resource` and register it in `index.ts`.
-6. **Tests** in `tests/<resource>.spec.ts`, with a fixture in `tests/helpers.ts`.
+5. **Methods** in `resources/<resource>.ts`, with JSDoc. Wrap every ID in the path with `pathId` (from `http.ts`). For a new resource, create `create<Resource>Resource` and register it in `index.ts`.
+6. **Tests** in `tests/<resource>.spec.ts`, with a fixture in `tests/helpers.ts`. If the path has an ID, add the method to `tests/path-ids.spec.ts`.
 7. **Coverage.** In `api-coverage.json`, move the operations to `supported`. `tests/coverage.spec.ts` checks it.
 8. **Docs.** Update the examples and API reference in `README.md`, and `llms.txt`.
 9. **Changeset.** Create `.changeset/<short-name>.md`:

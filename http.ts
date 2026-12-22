@@ -28,6 +28,23 @@ export interface TodoistCallArgs {
   query?: Record<string, string | number | boolean | null | undefined>;
 }
 
+/**
+ * Escapes an ID so that it is always a single segment of a request path. `encodeURIComponent` keeps `.` and `..`, which
+ * `fetch` resolves as relative paths, so they are rejected.
+ */
+export const pathId = (id: string): string => {
+  let segment: string | undefined;
+  try {
+    segment = encodeURIComponent(id);
+  } catch {
+    // Malformed text, such as a lone surrogate, cannot be encoded.
+  }
+  if (segment === undefined || segment === '.' || segment === '..') {
+    throw new TodoistError('Invalid ID: it cannot be used in a request URL');
+  }
+  return segment;
+};
+
 /** Parses a `Retry-After` header (delta-seconds or HTTP-date) into seconds. */
 const parseRetryAfter = (header: string | null | undefined): number | undefined => {
   if (!header) return undefined;
