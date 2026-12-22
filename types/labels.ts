@@ -54,6 +54,6 @@ export interface GetSharedLabelsPageRequest extends Omit<GetSharedLabelsRequest,
 export interface RenameSharedLabelRequest {
   /** Current name of the shared label. */
   name: string;
-  /** Name that replaces it on the tasks. */
+  /** Name that replaces it on the tasks. Todoist cuts it to 128 characters without an error. */
   newName: string;
 }
