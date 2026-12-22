@@ -18,6 +18,11 @@ export type JsonBody<Id extends keyof operations> = operations[Id] extends { req
  */
 export type BodyKeys<Id extends keyof operations> = Partial<Record<keyof JsonBody<Id>, unknown>>;
 
+/** Like `BodyKeys`, for the query parameters of an operation. */
+export type QueryKeys<Id extends keyof operations> = Partial<
+  Record<keyof NonNullable<operations[Id]['parameters']['query']>, unknown>
+>;
+
 type Schemas = components['schemas'];
 
 export type RawUser = Schemas['UserSyncView'];
@@ -49,6 +54,8 @@ export type RawUploadForm = Schemas['Body_upload_file_api_v1_uploads_post'];
 
 export type RawReminder = Schemas['NotificationSyncView'];
 export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
+
+export type RawActivityEvent = Schemas['ActivityEvents'];
 
 /** Standard cursor-paginated response. */
 export interface RawPage<T> {

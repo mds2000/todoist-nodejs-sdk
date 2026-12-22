@@ -6,6 +6,18 @@ const byFilter = { query: 'today' };
 const byName = { query: 'Week *' };
 const completed = { sortBy: 'completionDate', since: '2025-01-01T00:00:00Z', until: '2025-02-01T00:00:00Z' };
 
+const activityFilters = [
+  'objectType',
+  'objectId',
+  'eventType',
+  'objectEventTypes',
+  'parentProjectId',
+  'parentTaskId',
+  'initiatorId',
+  'dateFrom',
+  'dateTo',
+];
+
 /** Every list method with optional filters: resource, method, required arguments and filters. */
 const listMethods: [string, string, object, string[]][] = [
   ['tasks', 'getTasks', {}, ['projectId', 'sectionId', 'parentId', 'label']],
@@ -20,6 +32,8 @@ const listMethods: [string, string, object, string[]][] = [
   ['sections', 'searchSectionsPage', byName, ['projectId']],
   ['reminders', 'getReminders', {}, ['taskId']],
   ['reminders', 'getRemindersPage', {}, ['taskId']],
+  ['activities', 'getActivities', {}, activityFilters],
+  ['activities', 'getActivitiesPage', {}, activityFilters],
 ];
 
 const filterCases = listMethods.flatMap(([resource, method, required, filters]) =>

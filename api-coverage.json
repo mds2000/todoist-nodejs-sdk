@@ -7,6 +7,7 @@
     "DELETE sections/{section_id}": "sections.deleteSection",
     "DELETE tasks/{task_id}": "tasks.deleteTask",
     "DELETE uploads": "uploads.deleteUpload",
+    "GET activities": "activities.getActivities",
     "GET comments": "comments.getComments",
     "GET comments/{comment_id}": "comments.getCommentById",
     "GET labels": "labels.getLabels",
@@ -56,7 +57,6 @@
   "tracked": {
     "DELETE filters/{filter_id}": 32,
     "DELETE folders/{folder_id}": 33,
-    "GET activities": 30,
     "GET folders": 33,
     "GET folders/{folder_id}": 33,
     "GET labels/shared": 28,

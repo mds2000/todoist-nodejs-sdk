@@ -284,3 +284,17 @@ export const rawProductivityStats = (overrides: Record<string, unknown> = {}) =>
   },
   ...overrides,
 });
+
+export const rawActivityEvent = (overrides: Record<string, unknown> = {}) => ({
+  object_type: 'item',
+  object_id: '6XGgmFVcrG5RRjVr',
+  event_type: 'completed',
+  event_date: '2025-02-12T12:00:00Z',
+  id: 123456789,
+  parent_project_id: '6XGgm6PHrGgMpCFX',
+  parent_item_id: null,
+  initiator_id: null,
+  extra_data_id: 123456789,
+  extra_data: { content: 'Buy milk' },
+  ...overrides,
+});
