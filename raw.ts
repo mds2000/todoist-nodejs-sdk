@@ -26,6 +26,7 @@ export type QueryKeys<Id extends keyof operations> = Partial<
 type Schemas = components['schemas'];
 
 export type RawUser = Schemas['UserSyncView'];
+export type RawProductivityStats = Schemas['ProductivityStatsResponse'];
 export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
 export type RawCollaborator = Schemas['Collaborator'];
@@ -47,6 +48,9 @@ export type RawFileAttachment = {
   tn_s?: RawThumbnail | null;
   file_duration?: number | null;
 };
+
+export type RawUpload = Schemas['UploadResult'];
+export type RawUploadForm = Schemas['Body_upload_file_api_v1_uploads_post'];
 
 export type RawReminder = Schemas['NotificationSyncView'];
 export type RawReminderDueInput = Schemas['ReminderDueAttribute'];

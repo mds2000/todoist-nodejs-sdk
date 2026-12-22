@@ -62,12 +62,23 @@ console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
 
 `getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
 
+```typescript
+// Completed tasks, karma, goals and streaks
+const stats = await todoist.user.getProductivityStats();
+for (const day of stats.daysItems) {
+  console.log(day.date, `${day.totalCompleted}/${stats.goals.dailyGoal}`);
+}
+console.log(stats.karma, stats.goals.currentDailyStreak.count);
+```
+
+`daysItems` covers the last 7 days and `weekItems` the last 4 weeks. Weekly statistics are only available on the Pro and Business plans.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -85,6 +96,20 @@ do {
 ```
 
 Only an omitted or `undefined` filter means "no filter". An empty ID or label, such as `getTasks({ projectId: '' })`, throws a `TodoistError`, and `getTasks({ ids: [] })` returns no tasks without calling the API.
+
+### Search by name
+
+```typescript
+// Case-insensitive. `*` is a wildcard; without it, the query must match the whole name
+const clientProjects = await todoist.projects.searchProjects({ query: 'Client *' });
+const weekSections = await todoist.sections.searchSections({ query: 'Week *', projectId: 'project-id' });
+const reviewLabels = await todoist.labels.searchLabels({ query: '*-review' });
+
+// Write \* for a literal asterisk (the backslash is doubled in a JavaScript string)
+const drafts = await todoist.projects.searchProjects({ query: 'Draft\\*' });
+```
+
+Projects and sections are searched among the active ones only. A query has 1024 characters at most.
 
 ### Labels
 
@@ -322,6 +347,31 @@ const updatedReminder = await todoist.reminders.updateReminder({
 await todoist.reminders.deleteReminder('reminder-id');
 ```
 
+### Uploads
+
+Whether uploads are available, and the maximum size of a file, depend on the user's Todoist plan.
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+// Upload a file. It takes a Blob, a File or bytes (Uint8Array or Buffer), not a path
+const upload = await todoist.uploads.uploadFile({
+  file: await readFile('agenda.pdf'),
+  fileName: 'agenda.pdf',
+  fileType: 'application/pdf',
+});
+
+// Attach it to a comment
+await todoist.comments.createComment({
+  taskId: 'task-id',
+  content: 'The agenda',
+  attachment: upload,
+});
+
+// Delete an uploaded file
+await todoist.uploads.deleteUpload(upload.fileUrl);
+```
+
 ### Activity log
 
 What happened to projects, sections, tasks and comments. The user's Todoist plan decides whether the log is available and how many days of history it keeps. The log can be very long, so set a date range or a `limit`.
@@ -394,7 +444,7 @@ const tasks = await withRetry(() => todoist.tasks.getTasks());
 
 - Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
 - List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
-- Other limits: 1 MiB per request body and 15 seconds of processing per request.
+- Other limits: 1 MiB per request body and 15 seconds of processing per request. For uploads, the size depends on the user's plan and the processing limit is 5 minutes.
 
 See [Request limits](https://developer.todoist.com/api/v1/request-limits.md) in the Todoist documentation for the current values.
 
@@ -415,6 +465,7 @@ new Todoist({ apiKey: string });
 ##### User
 
 - `getUser(): Promise<User>`
+- `getProductivityStats(): Promise<ProductivityStats>`
 
 ##### Projects
 
@@ -423,6 +474,8 @@ new Todoist({ apiKey: string });
 - `getProjectById(projectId: string): Promise<Project>`
 - `getArchivedProjects(request?: { limit? }): Promise<Project[]>`
 - `getArchivedProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
+- `searchProjects(request: { query, limit? }): Promise<Project[]>`
+- `searchProjectsPage(request: { query, cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectColaborators(request: { projectId, publicKey?, limit? }): Promise<ProjectColaborator[]>`
 - `getProjectColaboratorsPage(request: { projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
@@ -438,6 +491,8 @@ new Todoist({ apiKey: string });
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
 - `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
+- `searchSections(request: { query, projectId?, limit? }): Promise<Section[]>`
+- `searchSectionsPage(request: { query, projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
@@ -449,6 +504,8 @@ new Todoist({ apiKey: string });
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `searchLabels(request: { query, limit? }): Promise<Label[]>`
+- `searchLabelsPage(request: { query, cursor?, limit? }): Promise<Paginated<Label>>`
 - `getLabelById(labelId: string): Promise<Label>`
 - `createLabel(request: CreateLabelRequest): Promise<Label>`
 - `updateLabel(request: UpdateLabelRequest): Promise<Label>`
@@ -489,6 +546,11 @@ new Todoist({ apiKey: string });
 - `updateReminder(request: UpdateReminderRequest): Promise<Reminder>`
 - `deleteReminder(reminderId: string): Promise<void>`
 
+##### Uploads
+
+- `uploadFile(request: UploadFileRequest): Promise<Upload>`
+- `deleteUpload(fileUrl: string): Promise<void>`
+
 ##### Activities
 
 - `getActivities(request?: GetActivitiesRequest): Promise<ActivityEvent[]>`
@@ -511,6 +573,7 @@ import {
   type Label,
   type Comment,
   type User,
+  type ProductivityStats,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,

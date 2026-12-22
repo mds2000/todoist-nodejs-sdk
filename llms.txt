@@ -14,12 +14,14 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - All fields are camelCase. IDs are strings.
 - `getX` list methods return an array with every page; `limit` caps the total. `getXPage` methods return `{ results, nextCursor }`; pass `nextCursor` back as `cursor` with the same filters. There, `limit` is the page size (50 by default, 200 at most).
 - In list methods, only an omitted or `undefined` filter means "no filter". An empty ID or label (`''` or `null`) throws `TodoistError`, and `ids: []` returns no tasks.
+- `searchX` methods match active projects, active sections or personal labels by name, and paginate like `getX`. `query` is required, 1024 characters at most, case-insensitive. It must match the whole name unless it has the `*` wildcard (`*text*` finds names that contain it); write `\*` for a literal asterisk and `\\` for a literal backslash.
 - Nullable fields are `null`, not `undefined`.
 - Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
 
 ## user
 
 - `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+- `getProductivityStats(): Promise<ProductivityStats>` (`daysItems`: last 7 days; `weekItems`: last 4 weeks, only on the Pro and Business plans; `projectColors` by project ID; `completedCount`; karma score, trend and history; `goals` with daily and weekly goals and streaks. `goals.ignoreDays` goes from 1 (Monday) to 7 (Sunday), like `daysOff` in `User`)
 
 ## projects
 
@@ -27,6 +29,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
 - `getArchivedProjects({ limit? }?): Promise<Project[]>`
 - `getArchivedProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
+- `searchProjects({ query, limit? }): Promise<Project[]>`
+- `searchProjectsPage({ query, cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectById(projectId): Promise<Project>`
 - `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way)
 - `getProjectColaboratorsPage({ projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
@@ -43,6 +47,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getSectionsPage({ projectId?, cursor?, limit? }?): Promise<Paginated<Section>>`
 - `getArchivedSections({ projectId, limit? }): Promise<Section[]>` (most recently archived first)
 - `getArchivedSectionsPage({ projectId, cursor?, limit? }): Promise<Paginated<Section>>`
+- `searchSections({ query, projectId?, limit? }): Promise<Section[]>`
+- `searchSectionsPage({ query, projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getSectionById(sectionId): Promise<Section>`
 - `createSection({ name, projectId, order? }): Promise<Section>`
 - `updateSection({ sectionId, name }): Promise<Section>`
@@ -54,6 +60,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 - `getLabels({ limit? }?): Promise<Label[]>`
 - `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
+- `searchLabels({ query, limit? }): Promise<Label[]>`
+- `searchLabelsPage({ query, cursor?, limit? }): Promise<Paginated<Label>>`
 - `getLabelById(labelId): Promise<Label>`
 - `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
 - `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
@@ -98,6 +106,13 @@ Availability depends on the user plan: a reminder it does not allow fails with `
 - `createReminder({ type: 'absolute', taskId, due, service?, isUrgent?, notifyUid? }): Promise<Reminder>` (`due` is `{ date?, string?, lang?, timezone?, isRecurring? }`, with `date` or `string` required, and a time)
 - `updateReminder({ reminderId, minuteOffset?, due?, service?, isUrgent?, notifyUid? }): Promise<Reminder>`
 - `deleteReminder(reminderId): Promise<void>`
+
+## uploads
+
+Availability and the maximum file size depend on the user plan.
+
+- `uploadFile({ file, fileName, fileType?, projectId? }): Promise<Upload>` (`file` is a `Blob`, a `File` or a `Uint8Array` such as a Node.js `Buffer`, not a path; `fileType` is the MIME type, by default that of the `Blob`; pass the result as the `attachment` of `createComment`)
+- `deleteUpload(fileUrl): Promise<void>` (takes the `fileUrl` returned by `uploadFile`, not the one in a comment; only files of the authenticated user; `errorTag` `FILE_NOT_FOUND` when it cannot be found)
 
 ## activities
 

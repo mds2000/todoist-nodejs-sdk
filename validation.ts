@@ -16,3 +16,16 @@ export const validateFilters = <T extends object>(
     }
   }
 };
+
+/** Largest `query` the API accepts, in characters. */
+const MAX_QUERY_LENGTH = 1024;
+
+/** Requires a `query` of a length that the API accepts. */
+export const validateQuery = (request: { query: string }, method: string): void => {
+  if (!request?.query) {
+    throw new TodoistError(`query is required to ${method}`);
+  }
+  if (request.query.length > MAX_QUERY_LENGTH) {
+    throw new TodoistError(`query must be at most ${MAX_QUERY_LENGTH} characters`);
+  }
+};
