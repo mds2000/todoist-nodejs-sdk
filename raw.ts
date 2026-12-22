@@ -21,6 +21,7 @@ export type BodyKeys<Id extends keyof operations> = Partial<Record<keyof JsonBod
 type Schemas = components['schemas'];
 
 export type RawUser = Schemas['UserSyncView'];
+export type RawProductivityStats = Schemas['ProductivityStatsResponse'];
 export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
 export type RawCollaborator = Schemas['Collaborator'];
