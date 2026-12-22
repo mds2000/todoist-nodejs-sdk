@@ -1,5 +1,30 @@
 # todoist-nodejs-sdk
 
+## 0.2.0
+
+### Minor Changes
+
+- 170b6c7: Add the `comments` namespace for task and project comments: `getComments`, `getCommentsPage`, `getCommentById`, `createComment`, `updateComment` and `deleteComment`.
+- 0868ac5: Fix requests that lost data, and completed tasks.
+
+  - `projects.createProject` applies `parentId`, `isFavorite` and `viewStyle`, which were sent with the wrong names. It throws a `TodoistError` when `name` is missing.
+  - `projects.updateProject` and `tasks.updateTask` send `false` and empty values, so you can remove a favorite, expand a project or clear a description. `sections.createSection` sends `order: 0`.
+  - `tasks.updateTask` accepts `null` in `assigneeId`, `duration` and `durationUnit` to clear them.
+  - `tasks.getCompletedTasks` fills in `taskId` and returns every page, or at most `limit` tasks. Before, it returned only the first page.
+  - `tasks.getCompletedTasks` throws a `TodoistError` when `since` or `until` is missing, instead of sending a request that the API rejects.
+  - New `tasks.getCompletedTasksPage` for manual pagination.
+
+- aebc5cb: Add `labels.getLabelById`, `labels.createLabel`, `labels.updateLabel` and `labels.deleteLabel`.
+- 06fd01b: Add `projects.archiveProject`, `projects.unarchiveProject` and `projects.deleteProject`. Deleting a project also deletes its sections and tasks.
+- 1800dcb: Add the `reminders` namespace: `getReminders`, `getRemindersPage`, `getReminderById`, `createReminder`, `updateReminder` and `deleteReminder`.
+- 71f7959: Add `sections.archiveSection`, `sections.unarchiveSection`, `sections.getArchivedSections` and `sections.getArchivedSectionsPage`.
+- 38f397d: Add `user.getUser` to get the authenticated user, for example to check a token or to read your own user ID. The result leaves out the credentials that the API sends.
+
+### Patch Changes
+
+- 615b5e8: Ship `llms.txt` in the npm package, a short reference of the public API for AI coding agents, and add JSDoc to the methods that lacked it. No behaviour changes.
+- 3b4b824: Update the README link to get your Todoist API token, and document rate limits.
+
 ## 0.1.0
 
 ### Minor Changes
