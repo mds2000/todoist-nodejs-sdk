@@ -93,6 +93,17 @@ export interface GetArchivedProjectsRequest extends ListRequest {}
 
 export interface GetArchivedProjectsPageRequest extends PaginationRequest {}
 
+export interface SearchProjectsRequest extends ListRequest {
+  /**
+   * Text to match against the whole project name, from 1 to 1024 characters. Case-insensitive. `*` is a wildcard:
+   * `Client *`, or `*text*` for names that contain the text. Write `\*` for a literal asterisk and `\\` for a literal
+   * backslash; in a JavaScript string, escape each backslash too: `'Draft\\*'`.
+   */
+  query: string;
+}
+
+export interface SearchProjectsPageRequest extends Omit<SearchProjectsRequest, 'limit'>, PaginationRequest {}
+
 export interface GetProjectColaboratorsRequest extends ListRequest {
   projectId: string;
   publicKey?: string;

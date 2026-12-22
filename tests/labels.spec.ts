@@ -1,4 +1,4 @@
-import { Label, Todoist } from '../index';
+import { Label, Todoist, TodoistError } from '../index';
 import { API, calledUrl, errorResponse, noContentResponse, okResponse, rawLabel } from './helpers';
 
 const expectedLabel: Label = {
@@ -56,6 +56,76 @@ describe('Todoist Labels', () => {
       expect(labels.map((l) => l.id)).toEqual(['1', '2', '3']);
       expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({ limit: '200' });
       expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({ limit: '200', cursor: 'c2.x' });
+    });
+  });
+
+  describe('searchLabelsPage', () => {
+    it('sends the query and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawLabel()], next_cursor: 'n.c' }));
+      const page = await todoist.labels.searchLabelsPage({ query: 'Q* 2026', cursor: 'a.b', limit: 20 });
+      const url = calledUrl(mockFetch);
+      expect(mockFetch.mock.calls[0][1].method).toBe('GET');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(url.pathname).toBe('/api/v1/labels/search');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ query: 'Q* 2026', cursor: 'a.b', limit: '20' });
+      expect(page).toEqual({ results: [expectedLabel], nextCursor: 'n.c' });
+    });
+
+    it('sends wildcards, escapes and reserved characters unchanged', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      const query = 'A&B * 5\\* \\\\ #1+ñ';
+      await expect(todoist.labels.searchLabelsPage({ query })).resolves.toEqual({ results: [], nextCursor: null });
+      expect(Object.fromEntries(calledUrl(mockFetch).searchParams)).toEqual({ query });
+    });
+  });
+
+  describe('searchLabels', () => {
+    it('walks every page keeping the filters', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawLabel({ id: '1' })], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawLabel({ id: '2' })], next_cursor: null }));
+      const labels = await todoist.labels.searchLabels({ query: 'a' });
+      expect(labels.map(({ id }) => id)).toEqual(['1', '2']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({ query: 'a', limit: '200' });
+      expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({
+        query: 'a',
+        cursor: 'c2.x',
+        limit: '200',
+      });
+    });
+
+    it('respects limit as a maximum', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse({ results: [rawLabel({ id: '1' }), rawLabel({ id: '2' })], next_cursor: 'c.x' }),
+      );
+      await expect(todoist.labels.searchLabels({ query: 'a', limit: 1 })).resolves.toHaveLength(1);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
+    });
+
+    it.each(['searchLabels', 'searchLabelsPage'] as const)('%s accepts at most 1024 characters', async (method) => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      await todoist.labels[method]({ query: 'a'.repeat(1024) });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      await expect(todoist.labels[method]({ query: 'a'.repeat(1025) })).rejects.toThrow(
+        'query must be at most 1024 characters',
+      );
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['searchLabels', 'searchLabelsPage'] as const)('%s requires query', async (method) => {
+      for (const request of [undefined, {}, { query: '' }, { query: null }]) {
+        await expect(todoist.labels[method](request as any)).rejects.toThrow(
+          new TodoistError(`query is required to ${method}`),
+        );
+      }
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status of API errors', async () => {
+      mockFetch.mockResolvedValue(errorResponse(400, { error: 'Bad Request' }));
+      await expect(todoist.labels.searchLabels({ query: 'a' })).rejects.toMatchObject({ status: 400 });
     });
   });
 
