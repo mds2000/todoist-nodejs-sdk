@@ -89,7 +89,7 @@ Only an omitted or `undefined` filter means "no filter". An empty ID or label, s
 ### Search by name
 
 ```typescript
-// Case-insensitive. `*` is a wildcard; without it, the query is matched literally
+// Case-insensitive. `*` is a wildcard; without it, the query must match the whole name
 const clientProjects = await todoist.projects.searchProjects({ query: 'Client *' });
 const weekSections = await todoist.sections.searchSections({ query: 'Week *', projectId: 'project-id' });
 const reviewLabels = await todoist.labels.searchLabels({ query: '*-review' });

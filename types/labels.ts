@@ -14,9 +14,9 @@ export interface GetLabelsPageRequest extends PaginationRequest {}
 
 export interface SearchLabelsRequest extends ListRequest {
   /**
-   * Text to match against label names, from 1 to 1024 characters. Case-insensitive, and literal except for `*`, which
-   * is a wildcard: `priority-*`. Write `\*` for a literal asterisk and `\\` for a literal backslash; in a JavaScript
-   * string, escape each backslash too: `'5\\*'`.
+   * Text to match against the whole label name, from 1 to 1024 characters. Case-insensitive. `*` is a wildcard:
+   * `priority-*`, or `*text*` for names that contain the text. Write `\*` for a literal asterisk and `\\` for a
+   * literal backslash; in a JavaScript string, escape each backslash too: `'5\\*'`.
    */
   query: string;
 }
