@@ -167,6 +167,13 @@ export const rawWorkspaceProject = (overrides: Record<string, unknown> = {}) => 
   };
 };
 
+export const rawCollaborator = (overrides: Record<string, unknown> = {}) => ({
+  id: 'user1',
+  name: 'John Doe',
+  email: 'john@example.com',
+  ...overrides,
+});
+
 export const rawSection = (overrides: Record<string, unknown> = {}) => ({
   id: '3Ty8VQXxpwv28PK3',
   user_id: '2671355',
@@ -223,5 +230,71 @@ export const rawReminder = (overrides: Record<string, unknown> = {}) => ({
   type: 'relative',
   minute_offset: 30,
   due: null,
+  ...overrides,
+});
+
+export const rawUpload = (overrides: Record<string, unknown> = {}) => ({
+  file_url: 'https://files.todoist.com/abc123/by/1234567/as/file.pdf',
+  file_name: 'document.pdf',
+  file_size: 12345,
+  file_type: 'application/pdf',
+  resource_type: 'file',
+  image: null,
+  image_width: null,
+  image_height: null,
+  upload_state: 'completed',
+  ...overrides,
+});
+
+export const rawProductivityStats = (overrides: Record<string, unknown> = {}) => ({
+  days_items: [{ date: '2025-02-12', items: [{ id: '6XGgm6PHrGgMpCFX', completed: 3 }], total_completed: 3 }],
+  week_items: [
+    { from: '2025-02-10', to: '2025-02-16', items: [{ id: '6XGgm6PHrGgMpCFX', completed: 12 }], total_completed: 12 },
+  ],
+  project_colors: { '6XGgm6PHrGgMpCFX': 'blue' },
+  completed_count: 42,
+  karma: 1024,
+  karma_trend: 'up',
+  karma_graph_data: [{ date: '2025-02-12', karma_avg: 1024 }],
+  karma_last_update: 1,
+  karma_update_reasons: [
+    {
+      time: '2025-02-12T10:30:00Z',
+      new_karma: 1024,
+      positive_karma: 1,
+      negative_karma: 0,
+      positive_karma_reasons: [2, 9],
+      negative_karma_reasons: [50],
+    },
+  ],
+  goals: {
+    user: '1234567',
+    user_id: '1234567',
+    daily_goal: 5,
+    weekly_goal: 25,
+    ignore_days: [6, 7],
+    vacation_mode: 0,
+    karma_disabled: 0,
+    current_daily_streak: { count: 5, start: '2025-02-10', end: '2025-02-14' },
+    current_weekly_streak: { count: 2, start: '2025-02-03', end: '2025-02-16' },
+    last_daily_streak: { count: 3, start: '2025-01-20', end: '2025-01-22' },
+    last_weekly_streak: { count: 1, start: '2025-01-20', end: '2025-01-26' },
+    max_daily_streak: { count: 10, start: '2025-01-01', end: '2025-01-10' },
+    max_weekly_streak: { count: 4, start: '2025-01-01', end: '2025-01-28' },
+  },
+  ...overrides,
+});
+
+export const rawActivityEvent = (overrides: Record<string, unknown> = {}) => ({
+  object_type: 'item',
+  object_id: '6XGgmFVcrG5RRjVr',
+  event_type: 'completed',
+  event_date: '2025-02-12T12:00:00Z',
+  id: 123456789,
+  parent_project_id: '6XGgm6PHrGgMpCFX',
+  parent_item_id: null,
+  initiator_id: null,
+  extra_data_id: 123456789,
+  extra_data: { content: 'Buy milk' },
   ...overrides,
 });

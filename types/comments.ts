@@ -39,10 +39,12 @@ export interface Comment {
   postedUid: string | null;
   /** Text of the comment. Can contain Markdown. */
   content: string;
+  /** `null` when the comment has no attachment. */
   fileAttachment: FileAttachment | null;
   /** IDs of the users notified by the comment. */
   uidsToNotify: string[] | null;
   isDeleted: boolean;
+  /** Date and time in ISO 8601 format, e.g. `2025-01-15T10:30:00Z`, or `null` if unknown. */
   postedAt: string | null;
   /** IDs of the users who reacted, by emoji, e.g. `{ '👍': ['1234567'] }`. */
   reactions: Record<string, string[]> | null;

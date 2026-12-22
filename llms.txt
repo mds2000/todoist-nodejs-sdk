@@ -13,12 +13,15 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 - All fields are camelCase. IDs are strings.
 - `getX` list methods return an array with every page; `limit` caps the total. `getXPage` methods return `{ results, nextCursor }`; pass `nextCursor` back as `cursor` with the same filters. There, `limit` is the page size (50 by default, 200 at most).
+- In list methods, only an omitted or `undefined` filter means "no filter". An empty ID or label (`''` or `null`) throws `TodoistError`, and `ids: []` returns no tasks.
+- `searchX` methods match active projects, active sections or personal labels by name, and paginate like `getX`. `query` is required, 1024 characters at most, case-insensitive. It must match the whole name unless it has the `*` wildcard (`*text*` finds names that contain it); write `\*` for a literal asterisk and `\\` for a literal backslash.
 - Nullable fields are `null`, not `undefined`.
 - Task `priority` goes from 1 (normal) to 4 (urgent), the reverse of the p1-p4 labels in the Todoist apps.
 
 ## user
 
 - `getUser(): Promise<User>` (the owner of the token: `id`, `email`, `fullName`, plan, time zone, preferences, karma and goals; throws with `status` 401 when the token is not valid; credentials in the API response, such as `token`, are left out)
+- `getProductivityStats(): Promise<ProductivityStats>` (`daysItems`: last 7 days; `weekItems`: last 4 weeks, only on the Pro and Business plans; `projectColors` by project ID; `completedCount`; karma score, trend and history; `goals` with daily and weekly goals and streaks. `goals.ignoreDays` goes from 1 (Monday) to 7 (Sunday), like `daysOff` in `User`)
 
 ## projects
 
@@ -26,8 +29,11 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
 - `getArchivedProjects({ limit? }?): Promise<Project[]>`
 - `getArchivedProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
+- `searchProjects({ query, limit? }): Promise<Project[]>`
+- `searchProjectsPage({ query, cursor?, limit? }): Promise<Paginated<Project>>`
 - `getProjectById(projectId): Promise<Project>`
-- `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way; returns the first page only)
+- `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way)
+- `getProjectColaboratorsPage({ projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
 - `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
@@ -41,6 +47,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getSectionsPage({ projectId?, cursor?, limit? }?): Promise<Paginated<Section>>`
 - `getArchivedSections({ projectId, limit? }): Promise<Section[]>` (most recently archived first)
 - `getArchivedSectionsPage({ projectId, cursor?, limit? }): Promise<Paginated<Section>>`
+- `searchSections({ query, projectId?, limit? }): Promise<Section[]>`
+- `searchSectionsPage({ query, projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getSectionById(sectionId): Promise<Section>`
 - `createSection({ name, projectId, order? }): Promise<Section>`
 - `updateSection({ sectionId, name }): Promise<Section>`
@@ -52,10 +60,17 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 
 - `getLabels({ limit? }?): Promise<Label[]>`
 - `getLabelsPage({ cursor?, limit? }?): Promise<Paginated<Label>>`
+- `searchLabels({ query, limit? }): Promise<Label[]>`
+- `searchLabelsPage({ query, cursor?, limit? }): Promise<Paginated<Label>>`
 - `getLabelById(labelId): Promise<Label>`
 - `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
 - `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
 - `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
+- `getSharedLabels({ omitPersonal?, limit? }?): Promise<string[]>` (names of the labels on active tasks, not `Label` objects; includes personal labels unless `omitPersonal` is `true`)
+- `getSharedLabelsPage({ omitPersonal?, cursor?, limit? }?): Promise<Paginated<string>>`
+- `renameSharedLabel({ name, newName }): Promise<void>` (changes every active task that has the label, for example in shared projects; `newName` is cut to 128 characters)
+- `removeSharedLabel(name): Promise<void>` (removes the label from every active task that has it, for example in shared projects; the tasks are kept)
+- With the name of a personal label, `renameSharedLabel` and `removeSharedLabel` change the tasks but not the label itself. A name that no task has is not an error.
 
 ## comments
 
@@ -75,10 +90,10 @@ List and create need exactly one of `taskId` and `projectId`.
 - `getTasksByFilter({ query, lang?, projectId?, sectionId?, parentId?, limit? }): Promise<Task[]>` (Todoist filter syntax, 1024 characters at most)
 - `getTasksByFilterPage({ ...same filters, cursor?, limit? }): Promise<Paginated<Task>>`
 - `getTaskById(taskId): Promise<Task>`
-- `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, assigneeId?, duration?, durationUnit? }): Promise<Task>`
+- `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, deadlineDate?, assigneeId?, duration?, durationUnit? }): Promise<Task>` (`deadlineDate` is `YYYY-MM-DD`; Todoist offers deadlines on the Pro and Business plans)
 - `quickAddTask({ text, note?, reminder?, autoReminder? }): Promise<Task>` (natural language: `"Call Ana tomorrow at 5pm #Work @phone p1"`)
-- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, and `duration` together with `durationUnit`)
-- `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>`
+- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, `deadlineDate`, and `duration` together with `durationUnit`)
+- `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>` (needs a destination)
 - `closeTask(taskId): Promise<void>` (a recurring task moves to its next occurrence)
 - `reopenTask(taskId): Promise<void>`
 - `deleteTask(taskId): Promise<void>` (also deletes its subtasks)
@@ -96,6 +111,27 @@ Availability depends on the user plan: a reminder it does not allow fails with `
 - `createReminder({ type: 'absolute', taskId, due, service?, isUrgent?, notifyUid? }): Promise<Reminder>` (`due` is `{ date?, string?, lang?, timezone?, isRecurring? }`, with `date` or `string` required, and a time)
 - `updateReminder({ reminderId, minuteOffset?, due?, service?, isUrgent?, notifyUid? }): Promise<Reminder>`
 - `deleteReminder(reminderId): Promise<void>`
+
+## uploads
+
+Availability and the maximum file size depend on the user plan.
+
+- `uploadFile({ file, fileName, fileType?, projectId? }): Promise<Upload>` (`file` is a `Blob`, a `File` or a `Uint8Array` such as a Node.js `Buffer`, not a path; `fileType` is the MIME type, by default that of the `Blob`; pass the result as the `attachment` of `createComment`)
+- `deleteUpload(fileUrl): Promise<void>` (takes the `fileUrl` returned by `uploadFile`, not the one in a comment; only files of the authenticated user; `errorTag` `FILE_NOT_FOUND` when it cannot be found)
+
+## activities
+
+The activity log. The user plan decides whether it is available and how many days it keeps. It can be very long: set `dateFrom` and `dateTo`, or `limit`.
+
+- `getActivities({ objectType?, objectId?, eventType?, objectEventTypes?, parentProjectId?, parentTaskId?, includeParentObject?, includeChildObjects?, initiatorId?, workspaceId?, annotateComments?, annotateParents?, dateFrom?, dateTo?, limit? }?): Promise<ActivityEvent[]>`
+- `getActivitiesPage({ ...same filters, cursor?, limit? }?): Promise<Paginated<ActivityEvent>>`
+
+- `objectType` is `project`, `section`, `task` or `comment`, in filters and results (the API says `item` and `note`). `objectId` needs it.
+- `eventType` is `added`, `deleted`, `updated`, `archived`, `unarchived`, `completed`, `uncompleted`, `shared`, `left` or `moved`; the API can add more. `objectEventTypes` is a list of `{ objectType?, eventType? }`.
+- `parentProjectId`, `initiatorId` and `workspaceId` take one ID or a list; an empty list throws. `!` in front excludes: `objectType: '!task'`, `eventType: '!deleted'`, and every ID of `parentProjectId` or `initiatorId`.
+- `workspaceId: null` means personal projects.
+- Dates are ISO 8601; `dateTo` is exclusive.
+- `extraData` has the details of the event in camelCase, such as `content` and `lastContent`; its fields depend on the event.
 
 ## Errors
 

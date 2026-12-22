@@ -1,15 +1,24 @@
 import { HttpClient } from './http';
+import { createActivitiesResource } from './resources/activities';
 import { createCommentsResource } from './resources/comments';
 import { createLabelsResource } from './resources/labels';
 import { createProjectsResource } from './resources/projects';
 import { createRemindersResource } from './resources/reminders';
 import { createSectionsResource } from './resources/sections';
 import { createTasksResource } from './resources/tasks';
+import { createUploadsResource } from './resources/uploads';
 import { createUserResource } from './resources/user';
 import type { TodoistArgs } from './types';
 
 export * from './types';
 
+/**
+ * Client for the Todoist API. Its methods are grouped by resource, and all of them throw `TodoistError` when they fail.
+ *
+ * @example
+ * const todoist = new Todoist({ apiKey: 'your-api-token' });
+ * const tasks = await todoist.tasks.getTasksByFilter({ query: 'today' });
+ */
 export class Todoist {
   public readonly user: ReturnType<typeof createUserResource>;
   public readonly projects: ReturnType<typeof createProjectsResource>;
@@ -18,6 +27,8 @@ export class Todoist {
   public readonly comments: ReturnType<typeof createCommentsResource>;
   public readonly tasks: ReturnType<typeof createTasksResource>;
   public readonly reminders: ReturnType<typeof createRemindersResource>;
+  public readonly uploads: ReturnType<typeof createUploadsResource>;
+  public readonly activities: ReturnType<typeof createActivitiesResource>;
 
   constructor(args: TodoistArgs) {
     const http = new HttpClient(args);
@@ -28,5 +39,7 @@ export class Todoist {
     this.comments = createCommentsResource(http);
     this.tasks = createTasksResource(http);
     this.reminders = createRemindersResource(http);
+    this.uploads = createUploadsResource(http);
+    this.activities = createActivitiesResource(http);
   }
 }

@@ -1,6 +1,7 @@
 import type { ListRequest, PaginationRequest } from './common';
 import type { Due } from './tasks';
 
+/** Reminder of a task. Location reminders are not supported. */
 export interface Reminder {
   id: string;
   /** ID of the task that owns the reminder. */
@@ -35,15 +36,21 @@ export interface ReminderDueRequest {
   lang?: string;
   /** Timezone of the date, e.g. `Europe/Madrid`. */
   timezone?: string;
+  /** Whether the reminder repeats. */
   isRecurring?: boolean;
 }
 
 interface ReminderOptions {
   /** How the reminder is delivered. The API does not return this value. */
   service?: 'email' | 'push';
-  /** Urgent reminders trigger an alarm on the user's designated device. */
+  /**
+   * Urgent reminders trigger an alarm on the user's designated device. `false` by default when you create a reminder.
+   */
   isUrgent?: boolean;
-  /** ID of the user who receives the reminder. Must be a collaborator of the task's project. */
+  /**
+   * ID of the user who receives the reminder. Must be a collaborator of the task's project. When you create a reminder,
+   * it is you by default.
+   */
   notifyUid?: string;
 }
 
@@ -66,7 +73,7 @@ export interface CreateAbsoluteReminderRequest extends ReminderOptions {
 
 export type CreateReminderRequest = CreateRelativeReminderRequest | CreateAbsoluteReminderRequest;
 
-/** Omitted fields keep their value. The task of a reminder cannot be changed. */
+/** Omitted fields keep their value. The type and the task of a reminder cannot be changed. */
 export interface UpdateReminderRequest extends ReminderOptions {
   reminderId: string;
   /** For `relative` reminders: minutes before the task due time. `0` means at the due time. */

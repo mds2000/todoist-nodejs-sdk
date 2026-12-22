@@ -62,12 +62,23 @@ console.log(user.id, user.email, user.fullName, user.tzInfo.timezone);
 
 `getUser` throws a `TodoistError` with `status` 401 when the token is not valid. The API token and other credentials that the API sends are never part of the result.
 
+```typescript
+// Completed tasks, karma, goals and streaks
+const stats = await todoist.user.getProductivityStats();
+for (const day of stats.daysItems) {
+  console.log(day.date, `${day.totalCompleted}/${stats.goals.dailyGoal}`);
+}
+console.log(stats.karma, stats.goals.currentDailyStreak.count);
+```
+
+`daysItems` covers the last 7 days and `weekItems` the last 4 weeks. Weekly statistics are only available on the Pro and Business plans.
+
 ### Pagination
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `getSections`, `getArchivedSections`, `getLabels`, `getComments`, `getReminders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `getLabelsPage`, `getCommentsPage`, `getRemindersPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getSharedLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getSharedLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -83,6 +94,22 @@ do {
   cursor = page.nextCursor ?? undefined;
 } while (cursor);
 ```
+
+Only an omitted or `undefined` filter means "no filter". An empty ID or label, such as `getTasks({ projectId: '' })`, throws a `TodoistError`, and `getTasks({ ids: [] })` returns no tasks without calling the API.
+
+### Search by name
+
+```typescript
+// Case-insensitive. `*` is a wildcard; without it, the query must match the whole name
+const clientProjects = await todoist.projects.searchProjects({ query: 'Client *' });
+const weekSections = await todoist.sections.searchSections({ query: 'Week *', projectId: 'project-id' });
+const reviewLabels = await todoist.labels.searchLabels({ query: '*-review' });
+
+// Write \* for a literal asterisk (the backslash is doubled in a JavaScript string)
+const drafts = await todoist.projects.searchProjects({ query: 'Draft\\*' });
+```
+
+Projects and sections are searched among the active ones only. A query has 1024 characters at most.
 
 ### Labels
 
@@ -112,6 +139,18 @@ const updatedLabel = await todoist.labels.updateLabel({
 
 // Delete a label (also removes it from every task)
 await todoist.labels.deleteLabel('label-id');
+```
+
+Shared labels, such as the ones that collaborators add to tasks in shared projects, only have a name:
+
+```typescript
+// Names of the labels on active tasks, without your personal labels
+const sharedLabels = await todoist.labels.getSharedLabels({ omitPersonal: true });
+// ['errands', 'waiting', ...]
+
+// Rename or remove a shared label. Both change every active task that has it, for example in shared projects
+await todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' });
+await todoist.labels.removeSharedLabel('errands');
 ```
 
 ### Comments
@@ -169,7 +208,7 @@ const activeProject = await todoist.projects.unarchiveProject('project-id');
 // Delete a project and all of its sections and tasks
 await todoist.projects.deleteProject('project-id');
 
-// Get project collaborators
+// Get every collaborator of a project
 const collaborators = await todoist.projects.getProjectColaborators({
   projectId: 'project-id',
 });
@@ -227,6 +266,13 @@ const newTask = await todoist.tasks.createTask({
   dueDate: '2024-12-31',
 });
 
+// Create a task with a deadline (YYYY-MM-DD; Todoist offers deadlines on the Pro and Business plans)
+const taskWithDeadline = await todoist.tasks.createTask({
+  content: 'File taxes',
+  dueDate: '2025-04-01',
+  deadlineDate: '2025-04-15',
+});
+
 // Get a specific task by ID
 const task = await todoist.tasks.getTaskById('task-id');
 
@@ -257,6 +303,12 @@ const updatedTask = await todoist.tasks.updateTask({
   content: 'Updated task content',
   priority: 4,
   labels: ['updated'],
+});
+
+// Remove the deadline of a task (omit deadlineDate to keep it)
+await todoist.tasks.updateTask({
+  taskId: 'task-id',
+  deadlineDate: null,
 });
 
 // Move a task to different project
@@ -307,6 +359,58 @@ const updatedReminder = await todoist.reminders.updateReminder({
 await todoist.reminders.deleteReminder('reminder-id');
 ```
 
+### Uploads
+
+Whether uploads are available, and the maximum size of a file, depend on the user's Todoist plan.
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+// Upload a file. It takes a Blob, a File or bytes (Uint8Array or Buffer), not a path
+const upload = await todoist.uploads.uploadFile({
+  file: await readFile('agenda.pdf'),
+  fileName: 'agenda.pdf',
+  fileType: 'application/pdf',
+});
+
+// Attach it to a comment
+await todoist.comments.createComment({
+  taskId: 'task-id',
+  content: 'The agenda',
+  attachment: upload,
+});
+
+// Delete an uploaded file
+await todoist.uploads.deleteUpload(upload.fileUrl);
+```
+
+### Activity log
+
+What happened to projects, sections, tasks and comments. The user's Todoist plan decides whether the log is available and how many days of history it keeps. The log can be very long, so set a date range or a `limit`.
+
+```typescript
+// Tasks completed in January
+const completed = await todoist.activities.getActivities({
+  objectType: 'task',
+  eventType: 'completed',
+  dateFrom: '2026-01-01T00:00:00Z',
+  dateTo: '2026-02-01T00:00:00Z', // exclusive
+});
+// [{ objectType: 'task', objectId, eventType: 'completed', eventDate, extraData: { content, ... }, ... }, ...]
+
+// At most 20 events of a project: deleted tasks and added comments
+const events = await todoist.activities.getActivities({
+  parentProjectId: 'project-id',
+  objectEventTypes: [
+    { objectType: 'task', eventType: 'deleted' },
+    { objectType: 'comment', eventType: 'added' },
+  ],
+  limit: 20,
+});
+```
+
+The API calls tasks `item` and comments `note`. The SDK uses `task` and `comment`, both in filters and in results.
+
 ### Error Handling
 
 ```typescript
@@ -352,7 +456,7 @@ const tasks = await withRetry(() => todoist.tasks.getTasks());
 
 - Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
 - List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
-- Other limits: 1 MiB per request body and 15 seconds of processing per request.
+- Other limits: 1 MiB per request body and 15 seconds of processing per request. For uploads, the size depends on the user's plan and the processing limit is 5 minutes.
 
 See [Request limits](https://developer.todoist.com/api/v1/request-limits.md) in the Todoist documentation for the current values.
 
@@ -373,6 +477,7 @@ new Todoist({ apiKey: string });
 ##### User
 
 - `getUser(): Promise<User>`
+- `getProductivityStats(): Promise<ProductivityStats>`
 
 ##### Projects
 
@@ -381,7 +486,10 @@ new Todoist({ apiKey: string });
 - `getProjectById(projectId: string): Promise<Project>`
 - `getArchivedProjects(request?: { limit? }): Promise<Project[]>`
 - `getArchivedProjectsPage(request?: { cursor?, limit? }): Promise<Paginated<Project>>`
-- `getProjectColaborators(request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]>`
+- `searchProjects(request: { query, limit? }): Promise<Project[]>`
+- `searchProjectsPage(request: { query, cursor?, limit? }): Promise<Paginated<Project>>`
+- `getProjectColaborators(request: { projectId, publicKey?, limit? }): Promise<ProjectColaborator[]>`
+- `getProjectColaboratorsPage(request: { projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject(request: CreateProjectRequest): Promise<Project>`
 - `updateProject(request: UpdateProjectRequest): Promise<Project>`
@@ -395,6 +503,8 @@ new Todoist({ apiKey: string });
 - `getSectionsPage(request?: { projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `getArchivedSections(request: { projectId, limit? }): Promise<Section[]>`
 - `getArchivedSectionsPage(request: { projectId, cursor?, limit? }): Promise<Paginated<Section>>`
+- `searchSections(request: { query, projectId?, limit? }): Promise<Section[]>`
+- `searchSectionsPage(request: { query, projectId?, cursor?, limit? }): Promise<Paginated<Section>>`
 - `createSection(request: CreateSectionRequest): Promise<Section>`
 - `getSectionById(sectionId: string): Promise<Section>`
 - `updateSection(request: UpdateSectionRequest): Promise<Section>`
@@ -406,10 +516,16 @@ new Todoist({ apiKey: string });
 
 - `getLabels(request?: { limit? }): Promise<Label[]>`
 - `getLabelsPage(request?: { cursor?, limit? }): Promise<Paginated<Label>>`
+- `searchLabels(request: { query, limit? }): Promise<Label[]>`
+- `searchLabelsPage(request: { query, cursor?, limit? }): Promise<Paginated<Label>>`
 - `getLabelById(labelId: string): Promise<Label>`
 - `createLabel(request: CreateLabelRequest): Promise<Label>`
 - `updateLabel(request: UpdateLabelRequest): Promise<Label>`
 - `deleteLabel(labelId: string): Promise<void>`
+- `getSharedLabels(request?: { omitPersonal?, limit? }): Promise<string[]>`
+- `getSharedLabelsPage(request?: { omitPersonal?, cursor?, limit? }): Promise<Paginated<string>>`
+- `renameSharedLabel(request: { name, newName }): Promise<void>`
+- `removeSharedLabel(name: string): Promise<void>`
 
 ##### Comments
 
@@ -446,6 +562,16 @@ new Todoist({ apiKey: string });
 - `updateReminder(request: UpdateReminderRequest): Promise<Reminder>`
 - `deleteReminder(reminderId: string): Promise<void>`
 
+##### Uploads
+
+- `uploadFile(request: UploadFileRequest): Promise<Upload>`
+- `deleteUpload(fileUrl: string): Promise<void>`
+
+##### Activities
+
+- `getActivities(request?: GetActivitiesRequest): Promise<ActivityEvent[]>`
+- `getActivitiesPage(request?: GetActivitiesPageRequest): Promise<Paginated<ActivityEvent>>`
+
 ## TypeScript Support
 
 This SDK is written in TypeScript and includes comprehensive type definitions:
@@ -463,6 +589,7 @@ import {
   type Label,
   type Comment,
   type User,
+  type ProductivityStats,
   type Paginated,
   type CompletedTask,
   type GetTasksRequest,

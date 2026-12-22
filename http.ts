@@ -9,9 +9,11 @@ export const resources = {
   labels: 'labels',
   notes: 'notes',
   reminders: 'reminders',
+  activities: 'activities',
   events: 'events',
   comments: 'comments',
   user: 'user',
+  uploads: 'uploads',
 };
 
 export enum Method {
@@ -27,6 +29,23 @@ export interface TodoistCallArgs {
   body?: any;
   query?: Record<string, string | number | boolean | null | undefined>;
 }
+
+/**
+ * Escapes an ID so that it is always a single segment of a request path. `encodeURIComponent` keeps `.` and `..`, which
+ * `fetch` resolves as relative paths, so they are rejected.
+ */
+export const pathId = (id: string): string => {
+  let segment: string | undefined;
+  try {
+    segment = encodeURIComponent(id);
+  } catch {
+    // Malformed text, such as a lone surrogate, cannot be encoded.
+  }
+  if (segment === undefined || segment === '.' || segment === '..') {
+    throw new TodoistError('Invalid ID: it cannot be used in a request URL');
+  }
+  return segment;
+};
 
 /** Parses a `Retry-After` header (delta-seconds or HTTP-date) into seconds. */
 const parseRetryAfter = (header: string | null | undefined): number | undefined => {
@@ -76,15 +95,18 @@ export class HttpClient {
       if (qs) url += `?${qs}`;
     }
 
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+
     let response: Response;
     try {
       response = await fetch(url, {
         method,
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
+          // `fetch` sets the multipart `Content-Type` itself, because it has to include the boundary.
+          ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         },
-        body: body ? JSON.stringify(body) : undefined,
+        body: isForm ? body : body ? JSON.stringify(body) : undefined,
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

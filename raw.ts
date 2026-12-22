@@ -18,15 +18,23 @@ export type JsonBody<Id extends keyof operations> = operations[Id] extends { req
  */
 export type BodyKeys<Id extends keyof operations> = Partial<Record<keyof JsonBody<Id>, unknown>>;
 
+/** Like `BodyKeys`, for the query parameters of an operation. */
+export type QueryKeys<Id extends keyof operations> = Partial<
+  Record<keyof NonNullable<operations[Id]['parameters']['query']>, unknown>
+>;
+
 type Schemas = components['schemas'];
 
 export type RawUser = Schemas['UserSyncView'];
+export type RawProductivityStats = Schemas['ProductivityStatsResponse'];
 export type RawTask = Schemas['ItemSyncView'];
 export type RawProject = Schemas['AnyProjectOrderKeyViewResponse'];
+export type RawCollaborator = Schemas['Collaborator'];
 export type RawSection = Schemas['SectionOrderKeyView'];
 /** Archived sections use `sections` instead of `results`, and omit `next_cursor` on the last page. */
 export type RawArchivedSectionsPage = Schemas['SectionsOrderKeyArchiveResponse'];
 export type RawLabel = Schemas['LabelOrderKeyRestView'];
+export type RawSharedLabel = Schemas['SharedLabelName'];
 export type RawComment = Schemas['NoteSyncView'];
 
 type RawThumbnail = [url: string, width: number, height: number];
@@ -42,8 +50,13 @@ export type RawFileAttachment = {
   file_duration?: number | null;
 };
 
+export type RawUpload = Schemas['UploadResult'];
+export type RawUploadForm = Schemas['Body_upload_file_api_v1_uploads_post'];
+
 export type RawReminder = Schemas['NotificationSyncView'];
 export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
+
+export type RawActivityEvent = Schemas['ActivityEvents'];
 
 /** Standard cursor-paginated response. */
 export interface RawPage<T> {
