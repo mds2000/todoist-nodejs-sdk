@@ -13,7 +13,6 @@ const activityFilters = [
   'parentProjectId',
   'parentTaskId',
   'initiatorId',
-  'hasInitiator',
   'dateFrom',
   'dateTo',
 ];

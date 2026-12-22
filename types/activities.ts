@@ -78,7 +78,7 @@ export interface ActivityEvent {
   parentProjectId: string | null;
   /** For comment events, the task that has the comment. `null` for project and task events. */
   parentTaskId: string | null;
-  /** User responsible for the event. `null` for objects that are not shared. */
+  /** User responsible for the event. `null` when the API does not send it. */
   initiatorId: string | null;
   extraData: ActivityExtraData | null;
 }
@@ -115,11 +115,9 @@ export interface GetActivitiesRequest extends ListRequest {
   includeChildObjects?: boolean;
   /**
    * Only return events caused by this user, or by these ones. With `!` in front of every ID, exclude those users
-   * instead. For events without an initiator use `hasInitiator: false`, not `null`.
+   * instead.
    */
   initiatorId?: string | string[];
-  /** `false`: only events with no initiator, which are your own. `true`: only events caused by collaborators. */
-  hasInitiator?: boolean;
   /**
    * Only return events of this workspace, or of these ones. Here `null` is a value: it means personal projects, which
    * are in no workspace. `[null, '123']` returns both.

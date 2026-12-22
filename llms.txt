@@ -103,13 +103,13 @@ Availability depends on the user plan: a reminder it does not allow fails with `
 
 The activity log. The user plan decides whether it is available and how many days it keeps. It can be very long: set `dateFrom` and `dateTo`, or `limit`.
 
-- `getActivities({ objectType?, objectId?, eventType?, objectEventTypes?, parentProjectId?, parentTaskId?, includeParentObject?, includeChildObjects?, initiatorId?, hasInitiator?, workspaceId?, annotateComments?, annotateParents?, dateFrom?, dateTo?, limit? }?): Promise<ActivityEvent[]>`
+- `getActivities({ objectType?, objectId?, eventType?, objectEventTypes?, parentProjectId?, parentTaskId?, includeParentObject?, includeChildObjects?, initiatorId?, workspaceId?, annotateComments?, annotateParents?, dateFrom?, dateTo?, limit? }?): Promise<ActivityEvent[]>`
 - `getActivitiesPage({ ...same filters, cursor?, limit? }?): Promise<Paginated<ActivityEvent>>`
 
 - `objectType` is `project`, `section`, `task` or `comment`, in filters and results (the API says `item` and `note`). `objectId` needs it.
 - `eventType` is `added`, `deleted`, `updated`, `archived`, `unarchived`, `completed`, `uncompleted`, `shared`, `left` or `moved`; the API can add more. `objectEventTypes` is a list of `{ objectType?, eventType? }`.
 - `parentProjectId`, `initiatorId` and `workspaceId` take one ID or a list; an empty list throws. `!` in front excludes: `objectType: '!task'`, `eventType: '!deleted'`, and every ID of `parentProjectId` or `initiatorId`.
-- `hasInitiator: false` returns only your own events, `true` only those of collaborators. `workspaceId: null` means personal projects.
+- `workspaceId: null` means personal projects.
 - Dates are ISO 8601; `dateTo` is exclusive.
 - `extraData` has the details of the event in camelCase, such as `content` and `lastContent`; its fields depend on the event.
 

@@ -42,7 +42,6 @@ describe('Todoist Activities', () => {
         includeParentObject: true,
         includeChildObjects: false,
         initiatorId: 'u1',
-        hasInitiator: true,
         workspaceId: '123',
         annotateComments: true,
         annotateParents: false,
@@ -64,7 +63,6 @@ describe('Todoist Activities', () => {
         include_parent_object: 'true',
         include_child_objects: 'false',
         initiator_id: 'u1',
-        initiator_id_null: 'false',
         workspace_id: '123',
         annotate_notes: 'true',
         annotate_parents: 'false',
@@ -99,7 +97,6 @@ describe('Todoist Activities', () => {
       ],
       [{ parentProjectId: ['p1', 'p2'] }, { parent_project_id: '["p1","p2"]' }],
       [{ initiatorId: ['!1', '!2'] }, { initiator_id: '["!1","!2"]' }],
-      [{ hasInitiator: false }, { initiator_id_null: 'true' }],
       [{ workspaceId: null }, { workspace_id: 'null' }],
       [{ workspaceId: [null, '12345678901234567890'] }, { workspace_id: '[null,12345678901234567890]' }],
       [
