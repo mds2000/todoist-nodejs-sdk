@@ -14,4 +14,4 @@ description: Check whether the Todoist API has changed compared with this SDK, a
 4. Check `gh issue list --state all --search '<endpoint>'` for duplicates and propose the issues, using `.github/ISSUE_TEMPLATE/endpoint.md`. Create them only after the user confirms.
 5. Record the decisions in `api-coverage.json`: `tracked` with the issue number, or `notPlanned`.
 
-`/sync` is not in the OpenAPI spec, so this check does not cover it.
+`/sync` is not in the OpenAPI spec, so this check does not cover it (`outsideSpec` in `api-coverage.json`).

@@ -1,4 +1,8 @@
 {
+  "outsideSpec": {
+    "sync.read": "POST sync",
+    "sync.write": "POST sync"
+  },
   "supported": {
     "DELETE comments/{comment_id}": "comments.deleteComment",
     "DELETE labels/{label_id}": "labels.deleteLabel",
