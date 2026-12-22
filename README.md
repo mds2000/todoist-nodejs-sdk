@@ -77,8 +77,8 @@ console.log(stats.karma, stats.goals.currentDailyStreak.count);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getSharedLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getSharedLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -139,6 +139,18 @@ const updatedLabel = await todoist.labels.updateLabel({
 
 // Delete a label (also removes it from every task)
 await todoist.labels.deleteLabel('label-id');
+```
+
+Shared labels, such as the ones that collaborators add to tasks in shared projects, only have a name:
+
+```typescript
+// Names of the labels on active tasks, without your personal labels
+const sharedLabels = await todoist.labels.getSharedLabels({ omitPersonal: true });
+// ['errands', 'waiting', ...]
+
+// Rename or remove a shared label. Both change every active task that has it, for example in shared projects
+await todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' });
+await todoist.labels.removeSharedLabel('errands');
 ```
 
 ### Comments
@@ -510,6 +522,10 @@ new Todoist({ apiKey: string });
 - `createLabel(request: CreateLabelRequest): Promise<Label>`
 - `updateLabel(request: UpdateLabelRequest): Promise<Label>`
 - `deleteLabel(labelId: string): Promise<void>`
+- `getSharedLabels(request?: { omitPersonal?, limit? }): Promise<string[]>`
+- `getSharedLabelsPage(request?: { omitPersonal?, cursor?, limit? }): Promise<Paginated<string>>`
+- `renameSharedLabel(request: { name, newName }): Promise<void>`
+- `removeSharedLabel(name: string): Promise<void>`
 
 ##### Comments
 

@@ -66,6 +66,10 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `createLabel({ name, color?, isFavorite?, orderKey? }): Promise<Label>`
 - `updateLabel({ labelId, name?, color?, isFavorite?, orderKey? }): Promise<Label>` (at least one field besides `labelId`)
 - `deleteLabel(labelId): Promise<void>` (also removes the label from every task)
+- `getSharedLabels({ omitPersonal?, limit? }?): Promise<string[]>` (names of the labels on active tasks, not `Label` objects; includes personal labels unless `omitPersonal` is `true`)
+- `getSharedLabelsPage({ omitPersonal?, cursor?, limit? }?): Promise<Paginated<string>>`
+- `renameSharedLabel({ name, newName }): Promise<void>` (changes every active task that has the label, for example in shared projects)
+- `removeSharedLabel(name): Promise<void>` (removes the label from every active task that has it, for example in shared projects; the tasks are kept)
 
 ## comments
 

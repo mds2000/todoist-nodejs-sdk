@@ -235,4 +235,109 @@ describe('Todoist Labels', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });
+
+  describe('getSharedLabelsPage', () => {
+    it('sends the query and returns names as plain strings', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: ['errands', 'waiting'], next_cursor: 'n.c' }));
+      const page = await todoist.labels.getSharedLabelsPage({ omitPersonal: true, cursor: 'a.b', limit: 20 });
+      const url = calledUrl(mockFetch);
+      expect(mockFetch.mock.calls[0][1].method).toBe('GET');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(url.pathname).toBe('/api/v1/labels/shared');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ omit_personal: 'true', cursor: 'a.b', limit: '20' });
+      expect(page).toEqual({ results: ['errands', 'waiting'], nextCursor: 'n.c' });
+    });
+
+    it('sends omitPersonal: false, and nothing when it is omitted', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      await todoist.labels.getSharedLabelsPage({ omitPersonal: false });
+      await expect(todoist.labels.getSharedLabelsPage()).resolves.toEqual({ results: [], nextCursor: null });
+      expect(calledUrl(mockFetch, 0).search).toBe('?omit_personal=false');
+      expect(calledUrl(mockFetch, 1).search).toBe('');
+    });
+  });
+
+  describe('getSharedLabels', () => {
+    it('walks every page keeping the filters', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: ['errands'], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: ['waiting'], next_cursor: null }));
+      await expect(todoist.labels.getSharedLabels({ omitPersonal: false })).resolves.toEqual(['errands', 'waiting']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({
+        omit_personal: 'false',
+        limit: '200',
+      });
+      expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({
+        omit_personal: 'false',
+        cursor: 'c2.x',
+        limit: '200',
+      });
+    });
+
+    it('respects limit as a maximum', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: ['errands', 'waiting'], next_cursor: 'c.x' }));
+      await expect(todoist.labels.getSharedLabels({ limit: 1 })).resolves.toEqual(['errands']);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
+    });
+
+    it('rejects an invalid limit', async () => {
+      await expect(todoist.labels.getSharedLabels({ limit: 0 })).rejects.toThrow('limit must be a positive integer');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('renameSharedLabel', () => {
+    it('sends both names in the body and handles 204', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(
+        todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' }),
+      ).resolves.toBeUndefined();
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}labels/shared/rename`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'waiting', new_name: 'follow-up' });
+    });
+
+    it('requires name and newName', async () => {
+      for (const request of [undefined, {}, { name: '', newName: 'follow-up' }]) {
+        await expect(todoist.labels.renameSharedLabel(request as any)).rejects.toThrow(
+          new TodoistError('name is required to renameSharedLabel'),
+        );
+      }
+      for (const request of [{ name: 'waiting' }, { name: 'waiting', newName: '' }]) {
+        await expect(todoist.labels.renameSharedLabel(request as any)).rejects.toThrow(
+          new TodoistError('newName is required to renameSharedLabel'),
+        );
+      }
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status of API errors', async () => {
+      mockFetch.mockResolvedValue(errorResponse(400, { error: 'Bad Request' }));
+      await expect(todoist.labels.renameSharedLabel({ name: 'a', newName: 'b' })).rejects.toMatchObject({
+        status: 400,
+      });
+    });
+  });
+
+  describe('removeSharedLabel', () => {
+    it('sends the name in the body and handles 204', async () => {
+      mockFetch.mockResolvedValue(noContentResponse());
+      await expect(todoist.labels.removeSharedLabel('waiting')).resolves.toBeUndefined();
+      expect(mockFetch.mock.calls[0][0]).toBe(`${API}labels/shared/remove`);
+      expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: 'waiting' });
+    });
+
+    it('requires name', async () => {
+      await expect(todoist.labels.removeSharedLabel('')).rejects.toThrow('name is required to removeSharedLabel');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status of API errors', async () => {
+      mockFetch.mockResolvedValue(errorResponse(403, { error: 'Forbidden' }));
+      await expect(todoist.labels.removeSharedLabel('waiting')).rejects.toMatchObject({ status: 403 });
+    });
+  });
 });
