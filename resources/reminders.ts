@@ -13,6 +13,7 @@ import {
   type ReminderDueRequest,
   type UpdateReminderRequest,
 } from '../types';
+import { validateFilters } from '../validation';
 
 const toRawDue = (due: ReminderDueRequest, method: string): RawReminderDueInput => {
   if (!due.date && !due.string) {
@@ -30,10 +31,15 @@ const toRawDue = (due: ReminderDueRequest, method: string): RawReminderDueInput 
 export const createRemindersResource = (http: HttpClient) => {
   const reminders = {
     /** Returns every active reminder (all pages), or at most `limit` reminders. Location reminders are not included. */
-    getReminders: async ({ limit: maxResults, ...filters }: GetRemindersRequest = {}): Promise<Reminder[]> =>
-      collectAllPages((cursor, limit) => reminders.getRemindersPage({ ...filters, cursor, limit }), maxResults),
+    getReminders: async (request: GetRemindersRequest = {}): Promise<Reminder[]> => {
+      validateFilters(request, ['taskId'], 'getReminders');
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => reminders.getRemindersPage({ ...filters, cursor, limit }), maxResults);
+    },
     /** Returns one page of reminders. */
     getRemindersPage: async (request: GetRemindersPageRequest = {}): Promise<Paginated<Reminder>> => {
+      validateFilters(request, ['taskId'], 'getRemindersPage');
+
       const response = await http.callTodoistApi<RawPage<RawReminder>>({
         resource: resources.reminders,
         method: Method.Get,

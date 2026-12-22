@@ -5,11 +5,12 @@ import { calledUrl, errorResponse } from './helpers';
 type Call = (todoist: Todoist, id: string) => Promise<unknown>;
 
 /** Every method that puts an ID in the path: how to call it, and the expected path with `ID` in place of the ID. */
-const methods: Record<string, [call: Call, path: string]> = {
+const methods: Record<string, [call: Call, path: string, search?: string]> = {
   'projects.getProjectById': [(t, id) => t.projects.getProjectById(id), 'projects/ID'],
   'projects.getProjectColaborators': [
     (t, id) => t.projects.getProjectColaborators({ projectId: id }),
     'projects/ID/collaborators',
+    '?limit=200',
   ],
   'projects.updateProject': [(t, id) => t.projects.updateProject({ projectId: id, name: 'n' }), 'projects/ID'],
   'projects.archiveProject': [(t, id) => t.projects.archiveProject(id), 'projects/ID/archive'],
@@ -47,7 +48,7 @@ it('covers every SDK method whose endpoint has a path parameter', () => {
   expect(Object.keys(methods).sort()).toEqual([...new Set(expected)].sort());
 });
 
-describe.each(Object.entries(methods))('%s', (_name, [call, path]) => {
+describe.each(Object.entries(methods))('%s', (_name, [call, path, search = '']) => {
   let todoist: Todoist;
   let mockFetch: jest.Mock;
 
@@ -72,7 +73,7 @@ describe.each(Object.entries(methods))('%s', (_name, [call, path]) => {
     await expect(call(todoist, id)).rejects.toMatchObject({ status: 404 });
     const url = calledUrl(mockFetch);
     expect(url.pathname).toBe(`/api/v1/${path.replace('ID', segment)}`);
-    expect(url.search).toBe('');
+    expect(url.search).toBe(search);
     expect(url.hash).toBe('');
   });
 

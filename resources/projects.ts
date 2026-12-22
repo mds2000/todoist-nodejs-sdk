@@ -1,13 +1,14 @@
 import { HttpClient, Method, pathId, resources } from '../http';
 import { mapPage } from '../mappers/common';
-import { mapProject } from '../mappers/projects';
+import { mapCollaborator, mapProject } from '../mappers/projects';
 import { collectAllPages } from '../pagination';
-import type { BodyKeys, RawPage, RawProject } from '../raw';
+import type { BodyKeys, JsonResponse, RawCollaborator, RawPage, RawProject } from '../raw';
 import {
   TodoistError,
   type CreateProjectRequest,
   type GetArchivedProjectsPageRequest,
   type GetArchivedProjectsRequest,
+  type GetProjectColaboratorsPageRequest,
   type GetProjectColaboratorsRequest,
   type GetProjectsPageRequest,
   type GetProjectsRequest,
@@ -56,40 +57,47 @@ export const createProjectsResource = (http: HttpClient) => {
       });
       return mapPage(response, mapProject);
     },
-    /** Returns the first page of collaborators of a project (50 by default, 200 at most with `limit`). */
+    /** Returns every collaborator of a project (all pages), or at most `limit` collaborators. */
     getProjectColaborators: async (request: GetProjectColaboratorsRequest): Promise<ProjectColaborator[]> => {
-      if (!request.projectId) {
+      if (!request?.projectId) {
         throw new TodoistError('projectId is required to getProjectColaborators');
       }
 
-      const response = await http.callTodoistApi({
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages(
+        (cursor, limit) => projects.getProjectColaboratorsPage({ ...filters, cursor, limit }),
+        maxResults,
+      );
+    },
+    /** Returns one page of the collaborators of a project. */
+    getProjectColaboratorsPage: async (
+      request: GetProjectColaboratorsPageRequest,
+    ): Promise<Paginated<ProjectColaborator>> => {
+      if (!request?.projectId) {
+        throw new TodoistError('projectId is required to getProjectColaboratorsPage');
+      }
+
+      const response = await http.callTodoistApi<RawPage<RawCollaborator>>({
         resource: `${resources.projects}/${pathId(request.projectId)}/collaborators`,
         method: Method.Get,
-        query: {
-          ...(request.limit ? { limit: request.limit } : {}),
-          ...(request.publicKey ? { public_key: request.publicKey } : {}),
-        },
+        query: { public_key: request.publicKey, cursor: request.cursor, limit: request.limit },
       });
-      return response.results.map((c: any) => ({
-        id: c.id,
-        name: c.name,
-        email: c.email,
-      }));
+      return mapPage(response, mapCollaborator);
     },
     /** Returns the available collaborator roles and the actions each one allows. */
     getProjectPermissions: async (): Promise<ProjectPermissions> => {
-      const response = await http.callTodoistApi({
+      const response = await http.callTodoistApi<JsonResponse<'permissions_api_v1_projects_permissions_get'>>({
         resource: `${resources.projects}/permissions`,
         method: Method.Get,
       });
       return {
-        projectCollaboratorActions: response.project_collaborator_actions.map((action: any) => ({
+        projectCollaboratorActions: response.project_collaborator_actions.map((action) => ({
           name: action.name,
-          actions: action.actions.map((a: any) => a.name),
+          actions: action.actions.map((a) => a.name),
         })),
-        workspaceCollaboratorActions: response.workspace_collaborator_actions.map((action: any) => ({
+        workspaceCollaboratorActions: response.workspace_collaborator_actions.map((action) => ({
           name: action.name,
-          actions: action.actions.map((a: any) => a.name),
+          actions: action.actions.map((a) => a.name),
         })),
       };
     },

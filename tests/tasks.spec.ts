@@ -342,6 +342,23 @@ describe('Todoist Tasks', () => {
       expect(task).toEqual(expectedTask);
     });
 
+    it('sends the deadline as deadline_date', async () => {
+      mockFetch.mockResolvedValue(okResponse(rawTask()));
+      await todoist.tasks.createTask({ content: 'File taxes', deadlineDate: '2025-02-20' });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+        content: 'File taxes',
+        deadline_date: '2025-02-20',
+      });
+    });
+
+    it('omits only an undefined deadline', async () => {
+      mockFetch.mockImplementation(async () => okResponse(rawTask()));
+      await todoist.tasks.createTask({ content: 'File taxes', deadlineDate: undefined });
+      await todoist.tasks.createTask({ content: 'File taxes', deadlineDate: '' });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ content: 'File taxes' });
+      expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ content: 'File taxes', deadline_date: '' });
+    });
+
     it('requires content', async () => {
       await expect(todoist.tasks.createTask({ content: '' })).rejects.toThrow('content is required to createTask');
     });
@@ -393,6 +410,16 @@ describe('Todoist Tasks', () => {
         duration: null,
         duration_unit: null,
       });
+    });
+
+    it.each([
+      ['sets the deadline', '2025-02-20', { deadline_date: '2025-02-20' }],
+      ['clears the deadline with null', null, { deadline_date: null }],
+      ['keeps the deadline when it is undefined', undefined, {}],
+    ])('%s', async (_name, deadlineDate, body) => {
+      mockFetch.mockResolvedValue(okResponse(rawTask()));
+      await todoist.tasks.updateTask({ taskId: 'abc', deadlineDate });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual(body);
     });
 
     it('requires taskId', async () => {
