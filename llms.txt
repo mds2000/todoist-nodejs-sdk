@@ -28,7 +28,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getArchivedProjects({ limit? }?): Promise<Project[]>`
 - `getArchivedProjectsPage({ cursor?, limit? }?): Promise<Paginated<Project>>`
 - `getProjectById(projectId): Promise<Project>`
-- `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way; returns the first page only)
+- `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way)
+- `getProjectColaboratorsPage({ projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
 - `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
 - `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
