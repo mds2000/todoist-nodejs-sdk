@@ -137,7 +137,8 @@ export const createProjectsResource = (http: HttpClient) => {
     },
     /**
      * Archives a project and returns it. A personal project is archived only for you and stays visible to its other
-     * collaborators; a workspace project is archived for every workspace user.
+     * collaborators; a workspace project is archived for every workspace user. `updatedAt` can be the value from before
+     * archiving.
      */
     archiveProject: async (projectId: string): Promise<Project> => {
       if (!projectId) {
@@ -148,7 +149,8 @@ export const createProjectsResource = (http: HttpClient) => {
         resource: `${resources.projects}/${projectId}/archive`,
         method: Method.Post,
       });
-      return mapProject(response);
+      // The API responds with the project as it was before archiving it, so `is_archived` is still `false`.
+      return { ...mapProject(response), isArchived: true };
     },
     /**
      * Makes an archived project active again and returns it. A personal project is restored only for you; a workspace
