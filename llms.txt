@@ -75,9 +75,9 @@ List and create need exactly one of `taskId` and `projectId`.
 - `getTasksByFilter({ query, lang?, projectId?, sectionId?, parentId?, limit? }): Promise<Task[]>` (Todoist filter syntax, 1024 characters at most)
 - `getTasksByFilterPage({ ...same filters, cursor?, limit? }): Promise<Paginated<Task>>`
 - `getTaskById(taskId): Promise<Task>`
-- `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, assigneeId?, duration?, durationUnit? }): Promise<Task>`
+- `createTask({ content, description?, projectId?, sectionId?, parentId?, order?, labels?, priority?, dueString?, dueDate?, dueDatetime?, dueLang?, deadlineDate?, assigneeId?, duration?, durationUnit? }): Promise<Task>` (`deadlineDate` is `YYYY-MM-DD`; Todoist offers deadlines on the Pro and Business plans)
 - `quickAddTask({ text, note?, reminder?, autoReminder? }): Promise<Task>` (natural language: `"Call Ana tomorrow at 5pm #Work @phone p1"`)
-- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, and `duration` together with `durationUnit`)
+- `updateTask({ taskId, ...fields of createTask except projectId, sectionId, parentId and order }): Promise<Task>` (`labels` replaces the whole list; `null` clears `assigneeId`, `deadlineDate`, and `duration` together with `durationUnit`)
 - `moveTask({ taskId, projectId?, sectionId?, parentId? }): Promise<void>`
 - `closeTask(taskId): Promise<void>` (a recurring task moves to its next occurrence)
 - `reopenTask(taskId): Promise<void>`

@@ -95,6 +95,11 @@ export interface CreateTaskRequest {
   dueDate?: string;
   dueDatetime?: string;
   dueLang?: string;
+  /**
+   * Date the task must be done by, in `YYYY-MM-DD` format: no time and no recurrence.
+   * Todoist offers deadlines on the Pro and Business plans.
+   */
+  deadlineDate?: string;
   assigneeId?: string;
   duration?: number;
   durationUnit?: 'minute' | 'day';
@@ -110,6 +115,11 @@ export interface UpdateTaskRequest {
   dueDate?: string;
   dueDatetime?: string;
   dueLang?: string;
+  /**
+   * Date the task must be done by, in `YYYY-MM-DD` format: no time and no recurrence. `null` removes the deadline.
+   * Todoist offers deadlines on the Pro and Business plans.
+   */
+  deadlineDate?: string | null;
   /** `null` removes the assignee. */
   assigneeId?: string | null;
   /** Requires `durationUnit`. `null` in both removes the duration. */
