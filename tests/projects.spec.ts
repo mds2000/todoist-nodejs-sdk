@@ -148,6 +148,69 @@ describe('Todoist Projects', () => {
     });
   });
 
+  describe('searchProjectsPage', () => {
+    it('sends the query and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawProject(), rawWorkspaceProject()], next_cursor: 'n.c' }));
+      const page = await todoist.projects.searchProjectsPage({ query: 'Q* 2026', cursor: 'a.b', limit: 20 });
+      const url = calledUrl(mockFetch);
+      expect(mockFetch.mock.calls[0][1].method).toBe('GET');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(url.pathname).toBe('/api/v1/projects/search');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ query: 'Q* 2026', cursor: 'a.b', limit: '20' });
+      expect(page).toEqual({
+        results: [expectedProject, expect.objectContaining({ id: 'wsProject1', workspaceId: '123456' })],
+        nextCursor: 'n.c',
+      });
+    });
+
+    it('sends wildcards, escapes and reserved characters unchanged', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      const query = 'A&B * 5\\* \\\\ #1+ñ';
+      await expect(todoist.projects.searchProjectsPage({ query })).resolves.toEqual({ results: [], nextCursor: null });
+      expect(Object.fromEntries(calledUrl(mockFetch).searchParams)).toEqual({ query });
+    });
+  });
+
+  describe('searchProjects', () => {
+    it('walks every page keeping the filters', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: '1' })], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawProject({ id: '2' })], next_cursor: null }));
+      const projects = await todoist.projects.searchProjects({ query: 'a' });
+      expect(projects.map(({ id }) => id)).toEqual(['1', '2']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({ query: 'a', limit: '200' });
+      expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({
+        query: 'a',
+        cursor: 'c2.x',
+        limit: '200',
+      });
+    });
+
+    it('respects limit as a maximum', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse({ results: [rawProject({ id: '1' }), rawProject({ id: '2' })], next_cursor: 'c.x' }),
+      );
+      await expect(todoist.projects.searchProjects({ query: 'a', limit: 1 })).resolves.toHaveLength(1);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
+    });
+
+    it.each(['searchProjects', 'searchProjectsPage'] as const)('%s requires query', async (method) => {
+      for (const request of [undefined, {}, { query: '' }, { query: null }]) {
+        await expect(todoist.projects[method](request as any)).rejects.toThrow(
+          new TodoistError(`query is required to ${method}`),
+        );
+      }
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status of API errors', async () => {
+      mockFetch.mockResolvedValue(errorResponse(400, { error: 'Bad Request' }));
+      await expect(todoist.projects.searchProjects({ query: 'a' })).rejects.toMatchObject({ status: 400 });
+    });
+  });
+
   describe('getProjectColaborators', () => {
     it('gets project collaborators', async () => {
       mockFetch.mockResolvedValue(

@@ -16,6 +16,8 @@ import {
   type Project,
   type ProjectColaborator,
   type ProjectPermissions,
+  type SearchProjectsPageRequest,
+  type SearchProjectsRequest,
   type UpdateProjectRequest,
 } from '../types';
 
@@ -54,6 +56,45 @@ export const createProjectsResource = (http: HttpClient) => {
         resource: `${resources.projects}/archived`,
         method: Method.Get,
         query: { cursor: request.cursor, limit: request.limit },
+      });
+      return mapPage(response, mapProject);
+    },
+    /**
+     * Searches active projects by name and returns every match (all pages), or at most `limit` projects.
+     * Case-insensitive; `*` in `query` is a wildcard.
+     *
+     * Throws `TodoistError` without calling the API when `query` is missing or empty or `limit` is not a positive
+     * integer, and with `status` when the API rejects the request, such as 401 for an invalid token.
+     *
+     * @example
+     * const projects = await todoist.projects.searchProjects({ query: 'Client *', limit: 10 });
+     */
+    searchProjects: async (request: SearchProjectsRequest): Promise<Project[]> => {
+      if (!request?.query) {
+        throw new TodoistError('query is required to searchProjects');
+      }
+
+      const { limit: maxResults, ...filters } = request;
+      return collectAllPages((cursor, limit) => projects.searchProjectsPage({ ...filters, cursor, limit }), maxResults);
+    },
+    /**
+     * Returns one page of the active projects whose name matches `query`. To get the next page, pass `nextCursor` back
+     * as `cursor` with the same filters; it is `null` on the last page.
+     *
+     * Throws `TodoistError` in the same cases as `searchProjects`, except that the API checks `limit` (200 at most).
+     *
+     * @example
+     * const { results, nextCursor } = await todoist.projects.searchProjectsPage({ query: 'Client *', limit: 10 });
+     */
+    searchProjectsPage: async (request: SearchProjectsPageRequest): Promise<Paginated<Project>> => {
+      if (!request?.query) {
+        throw new TodoistError('query is required to searchProjectsPage');
+      }
+
+      const response = await http.callTodoistApi<RawPage<RawProject>>({
+        resource: `${resources.projects}/search`,
+        method: Method.Get,
+        query: { query: request.query, cursor: request.cursor, limit: request.limit },
       });
       return mapPage(response, mapProject);
     },

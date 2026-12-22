@@ -1,4 +1,4 @@
-import { Section, Todoist } from '../index';
+import { Section, Todoist, TodoistError } from '../index';
 import {
   API,
   calledUrl,
@@ -101,6 +101,81 @@ describe('Todoist Sections', () => {
       );
       await expect(todoist.sections.getSections({ limit: 1 })).resolves.toHaveLength(1);
       expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
+    });
+  });
+
+  describe('searchSectionsPage', () => {
+    it('sends the query and returns a mapped page', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [rawSection()], next_cursor: 'n.c' }));
+      const page = await todoist.sections.searchSectionsPage({
+        query: 'Q* 2026',
+        projectId: 'p1',
+        cursor: 'a.b',
+        limit: 20,
+      });
+      const url = calledUrl(mockFetch);
+      expect(mockFetch.mock.calls[0][1].method).toBe('GET');
+      expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+      expect(url.pathname).toBe('/api/v1/sections/search');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        query: 'Q* 2026',
+        project_id: 'p1',
+        cursor: 'a.b',
+        limit: '20',
+      });
+      expect(page).toEqual({ results: [expectedSection], nextCursor: 'n.c' });
+    });
+
+    it('sends wildcards, escapes and reserved characters unchanged', async () => {
+      mockFetch.mockResolvedValue(okResponse({ results: [], next_cursor: null }));
+      const query = 'A&B * 5\\* \\\\ #1+ñ';
+      await expect(todoist.sections.searchSectionsPage({ query })).resolves.toEqual({ results: [], nextCursor: null });
+      expect(Object.fromEntries(calledUrl(mockFetch).searchParams)).toEqual({ query });
+    });
+  });
+
+  describe('searchSections', () => {
+    it('walks every page keeping the filters', async () => {
+      mockFetch
+        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '1' })], next_cursor: 'c2.x' }))
+        .mockResolvedValueOnce(okResponse({ results: [rawSection({ id: '2' })], next_cursor: null }));
+      const sections = await todoist.sections.searchSections({ query: 'a', projectId: 'p1' });
+      expect(sections.map(({ id }) => id)).toEqual(['1', '2']);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(Object.fromEntries(calledUrl(mockFetch, 0).searchParams)).toEqual({
+        query: 'a',
+        project_id: 'p1',
+        limit: '200',
+      });
+      expect(Object.fromEntries(calledUrl(mockFetch, 1).searchParams)).toEqual({
+        query: 'a',
+        project_id: 'p1',
+        cursor: 'c2.x',
+        limit: '200',
+      });
+    });
+
+    it('respects limit as a maximum', async () => {
+      mockFetch.mockResolvedValue(
+        okResponse({ results: [rawSection({ id: '1' }), rawSection({ id: '2' })], next_cursor: 'c.x' }),
+      );
+      await expect(todoist.sections.searchSections({ query: 'a', limit: 1 })).resolves.toHaveLength(1);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(calledUrl(mockFetch).searchParams.get('limit')).toBe('1');
+    });
+
+    it.each(['searchSections', 'searchSectionsPage'] as const)('%s requires query', async (method) => {
+      for (const request of [undefined, {}, { query: '' }, { query: null }]) {
+        await expect(todoist.sections[method](request as any)).rejects.toThrow(
+          new TodoistError(`query is required to ${method}`),
+        );
+      }
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('exposes the status of API errors', async () => {
+      mockFetch.mockResolvedValue(errorResponse(400, { error: 'Bad Request' }));
+      await expect(todoist.sections.searchSections({ query: 'a' })).rejects.toMatchObject({ status: 400 });
     });
   });
 

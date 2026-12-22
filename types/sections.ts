@@ -29,6 +29,19 @@ export interface GetArchivedSectionsRequest extends ListRequest {
 
 export interface GetArchivedSectionsPageRequest extends Omit<GetArchivedSectionsRequest, 'limit'>, PaginationRequest {}
 
+export interface SearchSectionsRequest extends ListRequest {
+  /**
+   * Text to match against section names, from 1 to 1024 characters. Case-insensitive, and literal except for `*`, which
+   * is a wildcard: `Week *`. Write `\*` for a literal asterisk and `\\` for a literal backslash; in a JavaScript
+   * string, escape each backslash too: `'Draft\\*'`.
+   */
+  query: string;
+  /** Search only in this project. Omit it to search in all projects. */
+  projectId?: string;
+}
+
+export interface SearchSectionsPageRequest extends Omit<SearchSectionsRequest, 'limit'>, PaginationRequest {}
+
 export interface CreateSectionRequest {
   name: string;
   projectId: string;
