@@ -122,10 +122,12 @@ export const createSyncResource = (http: HttpClient) => {
         throw new TodoistError('type is required in every command to write');
       }
 
+      const tempIds = new Set(commands.map(({ tempId }) => tempId));
       const rawCommands = commands.map((command) => ({
         type: command.type,
         uuid: command.uuid || createUuid(),
-        temp_id: command.tempId,
+        // The guide says that it is optional, but the API rejects a command that creates something without one.
+        temp_id: command.tempId || (command.type.endsWith('_add') ? createUuid() : undefined),
         args: toRawCommandArgs(command.args ?? {}),
       }));
       if (new Set(rawCommands.map(({ uuid }) => uuid)).size < rawCommands.length) {
@@ -149,7 +151,10 @@ export const createSyncResource = (http: HttpClient) => {
       return {
         ok: results.every(({ ok }) => ok),
         results,
-        tempIdMapping: response.temp_id_mapping ?? {},
+        // Only the IDs of the caller, not the generated ones.
+        tempIdMapping: Object.fromEntries(
+          Object.entries(response.temp_id_mapping ?? {}).filter(([tempId]) => tempIds.has(tempId)),
+        ),
       };
     },
   };
