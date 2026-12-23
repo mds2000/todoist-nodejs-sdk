@@ -208,6 +208,20 @@ export const rawLabel = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+export const rawFilter = (overrides: Record<string, unknown> = {}) => ({
+  id: '4638878',
+  name: 'Important',
+  query: 'priority 1',
+  description: '',
+  color: 'lime_green',
+  item_order: 3,
+  order_key: 'a0',
+  is_deleted: false,
+  is_favorite: false,
+  is_frozen: false,
+  ...overrides,
+});
+
 export const rawComment = (overrides: Record<string, unknown> = {}) => ({
   id: '6XGgmFQrx44wfGHr',
   posted_uid: '1234567',

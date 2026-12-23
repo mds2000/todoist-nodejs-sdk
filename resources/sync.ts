@@ -29,7 +29,7 @@ const RAW_RESOURCE_TYPES: Record<SyncResourceType, string> = {
 };
 
 /** Node.js 18 has no global `crypto`. The UUID only has to be unique among the commands of a user, not secret. */
-const createUuid = (): string =>
+export const createUuid = (): string =>
   globalThis.crypto?.randomUUID?.() ??
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
     const random = Math.floor(Math.random() * 16);
@@ -37,9 +37,11 @@ const createUuid = (): string =>
   });
 
 /** The endpoint takes a form whose values are JSON. */
-const toForm = (fields: Record<string, unknown>): URLSearchParams =>
+export const toForm = (fields: Record<string, unknown>): URLSearchParams =>
   new URLSearchParams(
-    Object.entries(fields).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]),
+    Object.entries(fields)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]),
   );
 
 export const createSyncResource = (http: HttpClient) => {

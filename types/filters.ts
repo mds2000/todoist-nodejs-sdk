@@ -18,3 +18,38 @@ export interface Filter {
   /** Whether the filter cannot be modified, because it comes from a canceled subscription. */
   isFrozen: boolean;
 }
+
+export interface CreateFilterRequest {
+  name: string;
+  /** Todoist filter query, e.g. `today | overdue`. */
+  query: string;
+  /** Can contain Markdown. Todoist cuts long values without an error. */
+  description?: string;
+  /** Color name, such as `berry_red`. */
+  color?: string;
+  /** `false` by default. */
+  isFavorite?: boolean;
+  /**
+   * Position in the filter list: filters sort by comparing keys as text. Omit it to add the filter at the bottom.
+   * Todoist changes the key when another filter has it.
+   */
+  orderKey?: string;
+}
+
+/** Besides `filterId`, at least one field is required. */
+export interface UpdateFilterRequest {
+  filterId: string;
+  name?: string;
+  /** Todoist filter query, e.g. `today | overdue`. */
+  query?: string;
+  /** Can contain Markdown. `''` clears it. Todoist cuts long values without an error. */
+  description?: string;
+  /** Color name, such as `berry_red`. */
+  color?: string;
+  isFavorite?: boolean;
+  /**
+   * Position in the filter list: filters sort by comparing keys as text. Todoist changes the key when another filter
+   * has it.
+   */
+  orderKey?: string;
+}

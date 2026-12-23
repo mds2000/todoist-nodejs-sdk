@@ -72,6 +72,16 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `removeSharedLabel(name): Promise<void>` (removes the label from every active task that has it, for example in shared projects; the tasks are kept)
 - With the name of a personal label, `renameSharedLabel` and `removeSharedLabel` change the tasks but not the label itself. A name that no task has is not an error.
 
+## filters
+
+Saved filters. To get the tasks of one, pass its `query` to `tasks.getTasksByFilter`.
+
+- `getFilters(): Promise<Filter[]>` (all of them, sorted by `orderKey`; there is no `getFiltersPage`)
+- `createFilter({ name, query, description?, color?, isFavorite?, orderKey? }): Promise<Filter>`
+- `updateFilter({ filterId, name?, query?, description?, color?, isFavorite?, orderKey? }): Promise<Filter>` (at least one field besides `filterId`)
+- `deleteFilter(filterId): Promise<void>` (the tasks are kept)
+- `getFilters`, `createFilter` and `updateFilter` make two requests to `/sync` each. To change many filters, use `sync.write`.
+
 ## comments
 
 List and create need exactly one of `taskId` and `projectId`.

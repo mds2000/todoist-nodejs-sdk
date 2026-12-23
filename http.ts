@@ -15,6 +15,7 @@ export const resources = {
   user: 'user',
   uploads: 'uploads',
   sync: 'sync',
+  filters: 'filters',
 };
 
 export enum Method {

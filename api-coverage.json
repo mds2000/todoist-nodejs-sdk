@@ -1,10 +1,14 @@
 {
   "outsideSpec": {
+    "filters.createFilter": "POST sync",
+    "filters.getFilters": "POST sync",
+    "filters.updateFilter": "POST sync",
     "sync.read": "POST sync",
     "sync.write": "POST sync"
   },
   "supported": {
     "DELETE comments/{comment_id}": "comments.deleteComment",
+    "DELETE filters/{filter_id}": "filters.deleteFilter",
     "DELETE labels/{label_id}": "labels.deleteLabel",
     "DELETE projects/{project_id}": "projects.deleteProject",
     "DELETE reminders/{reminder_id}": "reminders.deleteReminder",
@@ -62,7 +66,6 @@
     "POST uploads": "uploads.uploadFile"
   },
   "tracked": {
-    "DELETE filters/{filter_id}": 32,
     "DELETE folders/{folder_id}": 33,
     "GET folders": 33,
     "GET folders/{folder_id}": 33,

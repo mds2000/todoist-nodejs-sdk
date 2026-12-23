@@ -153,6 +153,35 @@ await todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' }
 await todoist.labels.removeSharedLabel('errands');
 ```
 
+### Filters
+
+```typescript
+// Every saved filter
+const filters = await todoist.filters.getFilters();
+
+// Tasks of a saved filter
+const filterTasks = await todoist.tasks.getTasksByFilter({ query: filters[0].query });
+
+// Create a filter
+const newFilter = await todoist.filters.createFilter({
+  name: 'Urgent',
+  query: 'p1 & today',
+  color: 'berry_red',
+  isFavorite: true,
+});
+
+// Update a filter (only the fields you pass change)
+const updatedFilter = await todoist.filters.updateFilter({
+  filterId: 'filter-id',
+  query: '(p1 | p2) & today',
+});
+
+// Delete a filter (its tasks are kept)
+await todoist.filters.deleteFilter('filter-id');
+```
+
+The number of filters depends on the plan of the user. The first three methods make two requests to `/sync` each: to change many filters at once, use [`sync.write`](#sync).
+
 ### Comments
 
 ```typescript
@@ -570,6 +599,13 @@ new Todoist({ apiKey: string });
 - `renameSharedLabel(request: { name, newName }): Promise<void>`
 - `removeSharedLabel(name: string): Promise<void>`
 
+##### Filters
+
+- `getFilters(): Promise<Filter[]>`
+- `createFilter(request: CreateFilterRequest): Promise<Filter>`
+- `updateFilter(request: UpdateFilterRequest): Promise<Filter>`
+- `deleteFilter(filterId: string): Promise<void>`
+
 ##### Comments
 
 - `getComments(request: { taskId | projectId, limit? }): Promise<Comment[]>`
@@ -635,6 +671,7 @@ import {
   type Project,
   type Section,
   type Label,
+  type Filter,
   type Comment,
   type User,
   type ProductivityStats,
