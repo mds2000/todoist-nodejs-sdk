@@ -20,7 +20,8 @@ export interface TodoistErrorOptions {
  * Thrown by every method of the SDK when something fails.
  *
  * Without `status`, the request was not sent (an argument is missing or not valid) or there was no response (network
- * error). With `status`, it comes from the response of Todoist.
+ * error). With `status`, it comes from the response of Todoist, and `message` includes the argument that it rejected and
+ * why, when Todoist says so. The text can change: use `status` and `errorTag` in code.
  *
  * Any method can fail with 401 when the token is not valid, and with 429 when there are too many requests: wait
  * `retryAfter` seconds, when present, before you try again. The SDK does not retry.

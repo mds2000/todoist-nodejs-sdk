@@ -59,6 +59,10 @@ const parseRetryAfter = (header: string | null | undefined): number | undefined 
   return Math.max(0, Math.ceil((date - Date.now()) / 1000));
 };
 
+/** What the API says about the cause of an error, such as `color: not a valid color`. Empty when it says nothing. */
+const explain = (errorExtra: any): string =>
+  [errorExtra?.argument, errorExtra?.explanation].filter((text) => typeof text === 'string' && text !== '').join(': ');
+
 /** Authenticated transport shared by every resource. Not part of the public API. */
 export class HttpClient {
   private readonly apiKey: string;
@@ -90,8 +94,10 @@ export class HttpClient {
   toApiError(body: any, status?: number, retryAfter?: number): TodoistError {
     const errorBody = body && typeof body === 'object' ? body : undefined;
     const reason = errorBody?.error ?? (status ? `HTTP ${status}` : 'Unknown error');
+    const explanation = explain(errorBody?.error_extra);
     const bodyRetryAfter = errorBody?.error_extra?.retry_after;
-    return new TodoistError(this.redact(`Todoist API error${status ? ` (${status})` : ''}: ${reason}`), {
+    const message = `Todoist API error${status ? ` (${status})` : ''}: ${reason}${explanation && ` (${explanation})`}`;
+    return new TodoistError(this.redact(message), {
       status,
       retryAfter: retryAfter ?? (typeof bodyRetryAfter === 'number' ? bodyRetryAfter : undefined),
       errorTag: errorBody?.error_tag,

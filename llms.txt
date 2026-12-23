@@ -161,7 +161,7 @@ Many reads or changes in one request, through `/sync`.
 
 ## Errors
 
-Every failure throws `TodoistError` (except a failed command in `sync.write`), with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.
+Every failure throws `TodoistError` (except a failed command in `sync.write`), with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. `message` includes the argument that Todoist rejected and why, when the API says so; use `status` and `errorTag` in code, not the text. The SDK does not retry. The API token is redacted.
 
 Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync` (the `sync` methods): 1000 incremental and 100 full syncs per user every 15 minutes. Do not assume a number for the other methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
 
