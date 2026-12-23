@@ -58,6 +58,40 @@ export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
 
 export type RawActivityEvent = Schemas['ActivityEvents'];
 
+export type RawFilter = Schemas['FilterSyncView'];
+export type RawSyncLabel = Schemas['LabelSyncView'];
+/** Comments of tasks have `item_id`, and comments of projects have `project_id`. */
+export type RawSyncComment = RawComment & { item_id?: string | null; project_id?: string | null };
+
+/** `POST sync` is not in the OpenAPI spec. From the Sync guide: only what was requested, or changed, is present. */
+export interface RawSyncResponse {
+  sync_token: string;
+  full_sync: boolean;
+  items?: RawTask[];
+  projects?: RawProject[];
+  sections?: RawSection[];
+  labels?: RawSyncLabel[];
+  notes?: RawSyncComment[];
+  project_notes?: RawSyncComment[];
+  reminders?: RawReminder[];
+  filters?: RawFilter[];
+  user?: RawUser | null;
+}
+
+export interface RawSyncCommandError {
+  error?: string;
+  error_tag?: string;
+  error_code?: number;
+  http_code?: number;
+  error_extra?: Record<string, unknown>;
+}
+
+export interface RawSyncWriteResponse {
+  /** By command UUID. */
+  sync_status?: Record<string, 'ok' | { operation: unknown; http_code?: undefined } | RawSyncCommandError>;
+  temp_id_mapping?: Record<string, string>;
+}
+
 /** Standard cursor-paginated response. */
 export interface RawPage<T> {
   results: T[];

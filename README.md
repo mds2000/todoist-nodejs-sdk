@@ -411,6 +411,49 @@ const events = await todoist.activities.getActivities({
 
 The API calls tasks `item` and comments `note`. The SDK uses `task` and `comment`, both in filters and in results.
 
+### Sync
+
+`sync` reads and changes many things in one request, through the `/sync` endpoint that the Todoist apps use.
+
+`read` returns everything the first time, and then only what changed. The SDK does not store anything: keep the `syncToken` and your copy of the data.
+
+```typescript
+const first = await todoist.sync.read({ resourceTypes: ['tasks', 'projects'] });
+// { syncToken, fullSync: true, tasks: [...], projects: [...], ... }
+
+// Later: only what changed since then, including deleted and completed tasks
+const changes = await todoist.sync.read({ resourceTypes: ['tasks', 'projects'], syncToken: first.syncToken });
+for (const task of changes.tasks) {
+  if (task.isDeleted) console.log(`Deleted: ${task.id}`);
+}
+```
+
+- Check `fullSync` in every result: when it is `true`, replace your copy instead of updating it. Todoist also returns everything when it does not recognize the `syncToken`.
+- Deleted objects keep their `id`, but their names and contents are empty. When a project is deleted, its tasks may not be returned: remove them from your copy too.
+
+`write` sends up to 100 commands in one request. They are the ones in the [Todoist Sync guide](https://developer.todoist.com/api/v1/sync/overview.md), with camelCase arguments: a task is an `item` and a comment is a `note`. A `tempId` lets a command use something that an earlier one creates.
+
+```typescript
+const result = await todoist.sync.write([
+  { type: 'project_add', tempId: 'moving', args: { name: 'Moving house' } },
+  { type: 'item_add', args: { content: 'Pack', projectId: 'moving' } },
+  { type: 'filter_add', args: { name: 'Urgent', query: 'p1 & today' } },
+]);
+
+result.tempIdMapping.moving; // real ID of the project
+
+// A failed command does not throw, and the others are still applied
+if (!result.ok) {
+  for (const { type, error } of result.results) {
+    if (error) console.log(`${type} failed: ${error.message}`);
+  }
+}
+```
+
+To attach a file in `note_add`, pass the result of `uploads.uploadFile`: unlike `createComment`, it does not accept external URLs.
+
+To retry safely after a timeout or a 5xx error, set the `uuid` of each command yourself and send the same ones again: Todoist skips the commands that already succeeded.
+
 ### Error Handling
 
 ```typescript
@@ -454,7 +497,7 @@ const withRetry = async <T>(call: () => Promise<T>, maxRetries = 3): Promise<T> 
 const tasks = await withRetry(() => todoist.tasks.getTasks());
 ```
 
-- Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
+- Todoist only publishes request rates for its `/sync` endpoint, used by the `sync` methods: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints of the other methods, so handle 429 instead of counting requests.
 - List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
 - Other limits: 1 MiB per request body and 15 seconds of processing per request. For uploads, the size depends on the user's plan and the processing limit is 5 minutes.
 
@@ -572,6 +615,11 @@ new Todoist({ apiKey: string });
 - `getActivities(request?: GetActivitiesRequest): Promise<ActivityEvent[]>`
 - `getActivitiesPage(request?: GetActivitiesPageRequest): Promise<Paginated<ActivityEvent>>`
 
+##### Sync
+
+- `read(request: SyncReadRequest): Promise<SyncReadResult>`
+- `write(commands: SyncCommand[]): Promise<SyncWriteResult>`
+
 ## TypeScript Support
 
 This SDK is written in TypeScript and includes comprehensive type definitions:
@@ -591,6 +639,7 @@ import {
   type User,
   type ProductivityStats,
   type Paginated,
+  type SyncCommand,
   type CompletedTask,
   type GetTasksRequest,
   type GetTasksByFilterRequest,

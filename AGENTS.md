@@ -27,7 +27,7 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 - `pagination.ts`: `collectAllPages`.
 - `validation.ts`: `validateFilters`, for the optional filters of list methods, and `validateQuery`. Internal.
 - `generated/todoist-api.ts`: generated and about 18,000 lines. Never edit it; search it by `operationId` or schema name instead of reading it whole.
-- `api-coverage.json`: every API operation, either `supported` (SDK method), `tracked` (issue number) or `notPlanned`.
+- `api-coverage.json`: every API operation, either `supported` (SDK method), `tracked` (issue number) or `notPlanned`. `outsideSpec` has the SDK methods whose endpoint is not in the OpenAPI spec.
 
 ## Conventions
 
@@ -64,4 +64,4 @@ Write it in this order, and only what the name and the type do not say. Take fac
 
 - Index in Markdown: https://developer.todoist.com/llms.txt
 - OpenAPI: https://developer.todoist.com/openapi.json (1.6 MB: prefer the generated types)
-- `/sync` is documented in the guide but is not in the OpenAPI spec.
+- `/sync` is documented in the guide but is not in the OpenAPI spec. Its raw types are written by hand in `raw.ts`, and its commands in `types/sync.ts`.
