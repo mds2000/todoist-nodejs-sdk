@@ -21,11 +21,11 @@ export interface Filter {
 
 export interface CreateFilterRequest {
   name: string;
-  /** Todoist filter query, e.g. `today | overdue`. */
+  /** Todoist filter query, e.g. `today | overdue`. Todoist saves it without checking that it is valid. */
   query: string;
-  /** Can contain Markdown. Todoist cuts long values without an error. */
+  /** Can contain Markdown. Todoist cuts it to 16,383 characters without an error. */
   description?: string;
-  /** Color name, such as `berry_red`. */
+  /** Color name, such as `berry_red`. `charcoal` by default. */
   color?: string;
   /** `false` by default. */
   isFavorite?: boolean;
@@ -40,9 +40,9 @@ export interface CreateFilterRequest {
 export interface UpdateFilterRequest {
   filterId: string;
   name?: string;
-  /** Todoist filter query, e.g. `today | overdue`. */
+  /** Todoist filter query, e.g. `today | overdue`. Todoist saves it without checking that it is valid. */
   query?: string;
-  /** Can contain Markdown. `''` clears it. Todoist cuts long values without an error. */
+  /** Can contain Markdown. `''` clears it. Todoist cuts it to 16,383 characters without an error. */
   description?: string;
   /** Color name, such as `berry_red`. */
   color?: string;

@@ -80,6 +80,7 @@ Saved filters. To get the tasks of one, pass its `query` to `tasks.getTasksByFil
 - `createFilter({ name, query, description?, color?, isFavorite?, orderKey? }): Promise<Filter>`
 - `updateFilter({ filterId, name?, query?, description?, color?, isFavorite?, orderKey? }): Promise<Filter>` (at least one field besides `filterId`)
 - `deleteFilter(filterId): Promise<void>` (the tasks are kept)
+- Todoist saves `query` without checking that it is valid. In `updateFilter`, a filter that does not exist is `status` 400 with `errorTag` `FILTER_NOT_FOUND`, not 404 (`deleteFilter` does give 404).
 - `getFilters`, `createFilter` and `updateFilter` make two requests to `/sync` each. To change many filters, use `sync.write`.
 
 ## comments

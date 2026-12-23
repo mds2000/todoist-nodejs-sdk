@@ -180,7 +180,7 @@ const updatedFilter = await todoist.filters.updateFilter({
 await todoist.filters.deleteFilter('filter-id');
 ```
 
-The number of filters depends on the plan of the user. The first three methods make two requests to `/sync` each: to change many filters at once, use [`sync.write`](#sync).
+The number of filters depends on the plan of the user. Todoist saves `query` without checking that it is valid. The first three methods make two requests to `/sync` each: to change many filters at once, use [`sync.write`](#sync).
 
 ### Comments
 

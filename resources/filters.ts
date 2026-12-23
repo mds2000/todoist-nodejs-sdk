@@ -105,8 +105,8 @@ export const createFiltersResource = (http: HttpClient) => {
      * Updates a saved filter and returns it. Omitted fields keep their value; at least one is required. Makes two
      * requests to `/sync`. To update many, use `sync.write`.
      *
-     * @throws {TodoistError} When `filterId` is missing or there is no field to update. With `status` when Todoist
-     * rejects the change: for example, when the filter does not exist.
+     * @throws {TodoistError} When `filterId` is missing or there is no field to update. With `status` 400 when Todoist
+     * rejects the change: `errorTag` is `FILTER_NOT_FOUND` when the filter does not exist.
      *
      * @example
      * const filter = await todoist.filters.updateFilter({ filterId: 'filter-id', query: '(p1 | p2) & today' });
