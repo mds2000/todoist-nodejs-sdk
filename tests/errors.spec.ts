@@ -72,6 +72,9 @@ describe('Error handling', () => {
 
   it.each([
     [{ argument: 'color', explanation: `unknown ${SECRET}` }, ' (color: unknown [REDACTED])'],
+    [{ argument: 'color', expected: 'Invalid color' }, ' (color: Invalid color)'],
+    [{ argument: 'color', explanation: 'first', expected: 'second' }, ' (color: first)'],
+    [{ argument: 'color', explanation: '', expected: 3 }, ' (color)'],
     [{ argument: 'color' }, ' (color)'],
     [{ explanation: 'unknown color' }, ' (unknown color)'],
     [{ argument: 7, explanation: { a: 1 } }, ''],

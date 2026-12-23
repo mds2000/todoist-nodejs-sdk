@@ -59,9 +59,12 @@ const parseRetryAfter = (header: string | null | undefined): number | undefined 
   return Math.max(0, Math.ceil((date - Date.now()) / 1000));
 };
 
-/** What the API says about the cause of an error, such as `color: not a valid color`. Empty when it says nothing. */
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** What the API says about the cause of an error, such as `color: Invalid color`. Empty when it says nothing. */
 const explain = (errorExtra: any): string =>
-  [errorExtra?.argument, errorExtra?.explanation].filter((text) => typeof text === 'string' && text !== '').join(': ');
+  // The reason is in `explanation` or, more often, in `expected`.
+  [errorExtra?.argument, [errorExtra?.explanation, errorExtra?.expected].find(isText)].filter(isText).join(': ');
 
 /** Authenticated transport shared by every resource. Not part of the public API. */
 export class HttpClient {
