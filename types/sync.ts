@@ -38,8 +38,9 @@ export interface SyncComment extends Comment {
 /**
  * Data returned by `sync.read`. A list is empty when nothing changed, and also when its type was not requested.
  *
- * After an incremental sync, `isDeleted` marks what to remove from your copy. Tasks that were completed (`checked`) and
- * projects and sections that were archived (`isArchived`) are returned too.
+ * After an incremental sync, `isDeleted` marks what to remove from your copy, by `id`: names and contents come back
+ * empty. When a project is deleted, its tasks may not be returned, so remove what it contains too. Tasks that were
+ * completed (`checked`) and projects and sections that were archived (`isArchived`) are also returned.
  */
 export interface SyncReadResult {
   /** Store it, and pass it in the next call to get only what changed. */
@@ -201,12 +202,19 @@ export interface SyncCommandArgs {
   note_add: ({ itemId: string; projectId?: undefined } | { projectId: string; itemId?: undefined }) & {
     /** Can contain Markdown. */
     content: string;
-    /** File to attach, such as the result of `uploads.uploadFile`. */
+    /**
+     * File to attach: the result of `uploads.uploadFile`. Unlike `comments.createComment`, it does not accept external
+     * URLs.
+     */
     fileAttachment?: FileAttachment;
     /** IDs of the users to notify. */
     uidsToNotify?: string[];
   };
-  note_update: SyncId & { content: string; fileAttachment?: FileAttachment };
+  note_update: SyncId & {
+    content: string;
+    /** File to attach: the result of `uploads.uploadFile`. */
+    fileAttachment?: FileAttachment;
+  };
   note_delete: SyncId;
   filter_add: SyncListFields & {
     name: string;

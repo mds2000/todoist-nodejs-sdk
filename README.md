@@ -428,6 +428,9 @@ for (const task of changes.tasks) {
 }
 ```
 
+- Check `fullSync` in every result: when it is `true`, replace your copy instead of updating it. Todoist also returns everything when it does not recognize the `syncToken`.
+- Deleted objects keep their `id`, but their names and contents are empty. When a project is deleted, its tasks may not be returned: remove them from your copy too.
+
 `write` sends up to 100 commands in one request. They are the ones in the [Todoist Sync guide](https://developer.todoist.com/api/v1/sync/overview.md), with camelCase arguments: a task is an `item` and a comment is a `note`. A `tempId` lets a command use something that an earlier one creates.
 
 ```typescript
@@ -446,6 +449,8 @@ if (!result.ok) {
   }
 }
 ```
+
+To attach a file in `note_add`, pass the result of `uploads.uploadFile`: unlike `createComment`, it does not accept external URLs.
 
 To retry safely after a timeout or a 5xx error, set the `uuid` of each command yourself and send the same ones again: Todoist skips the commands that already succeeded.
 

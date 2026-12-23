@@ -141,6 +141,8 @@ Many reads or changes in one request, through `/sync`.
 - `write(commands): Promise<SyncWriteResult>` (1 to 100 commands `{ type, args, tempId?, uuid? }`, applied in order)
 
 - `SyncReadResult` is `{ syncToken, fullSync, tasks, projects, sections, labels, comments, reminders, filters, user }`. Types that were not requested or did not change are `[]` (`user`: `null`). In an incremental sync, `isDeleted: true` marks what to remove; completed tasks have `checked: true`. The SDK stores nothing.
+- If `fullSync` is `true`, replace your copy: it also happens, without an error, when Todoist does not recognize the `syncToken`. Deleted objects have their `id` but empty names and contents, and the tasks of a deleted project may not be returned.
+- `fileAttachment` in `note_add` must be the result of `uploads.uploadFile`; external URLs are rejected (`createComment` accepts them).
 - Command types are those of the Todoist Sync guide: a task is `item`, a comment is `note`. Typed: `item_add`, `item_update`, `item_move`, `item_close`, `item_complete`, `item_uncomplete`, `item_delete`, and `_add`, `_update` and `_delete` for `project`, `section`, `label`, `note` and `filter`. Any other type is accepted. Arguments are camelCase (`projectId`, `itemId`); in commands that are not typed, nested objects are sent as they are.
 - `tempId` stands for the ID of an object in later commands of the same call. Real IDs are in `result.tempIdMapping`.
 - A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied.

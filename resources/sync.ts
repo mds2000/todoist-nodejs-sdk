@@ -48,12 +48,14 @@ export const createSyncResource = (http: HttpClient) => {
      * Returns several kinds of data in one request: everything the first time, and only what changed since then when
      * you pass the `syncToken` of the previous result. The SDK does not store the token or your copy of the data.
      *
+     * Check `fullSync` before you apply the result: when Todoist does not recognize the `syncToken`, it does not fail,
+     * it returns everything again.
+     *
      * Only active data is returned in a full sync. In a big account it can be slightly out of date: make another call
      * with its `syncToken` to get the latest changes. Todoist allows 1000 incremental and 100 full syncs per user every
      * 15 minutes.
      *
      * @throws {TodoistError} When `resourceTypes` is missing, empty or has an unknown type, or `syncToken` is empty.
-     * With `status` 400 when `syncToken` is not valid.
      *
      * @example
      * const first = await todoist.sync.read({ resourceTypes: ['tasks', 'projects'] });
