@@ -24,6 +24,7 @@ const methods: Record<string, [call: Call, path: string, search?: string]> = {
   'labels.getLabelById': [(t, id) => t.labels.getLabelById(id), 'labels/ID'],
   'labels.updateLabel': [(t, id) => t.labels.updateLabel({ labelId: id, name: 'n' }), 'labels/ID'],
   'labels.deleteLabel': [(t, id) => t.labels.deleteLabel(id), 'labels/ID'],
+  'filters.deleteFilter': [(t, id) => t.filters.deleteFilter(id), 'filters/ID'],
   'comments.getCommentById': [(t, id) => t.comments.getCommentById(id), 'comments/ID'],
   'comments.updateComment': [(t, id) => t.comments.updateComment({ commentId: id, content: 'c' }), 'comments/ID'],
   'comments.deleteComment': [(t, id) => t.comments.deleteComment(id), 'comments/ID'],

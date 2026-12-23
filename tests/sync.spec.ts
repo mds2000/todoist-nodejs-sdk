@@ -4,6 +4,7 @@ import {
   errorResponse,
   okResponse,
   rawComment,
+  rawFilter,
   rawLabel,
   rawProject,
   rawReminder,
@@ -11,20 +12,6 @@ import {
   rawTask,
   rawUser,
 } from './helpers';
-
-const rawFilter = (overrides: Record<string, unknown> = {}) => ({
-  id: '4638878',
-  name: 'Important',
-  query: 'priority 1',
-  description: '',
-  color: 'lime_green',
-  item_order: 3,
-  order_key: 'a0',
-  is_deleted: false,
-  is_favorite: false,
-  is_frozen: false,
-  ...overrides,
-});
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
