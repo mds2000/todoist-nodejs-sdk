@@ -9,6 +9,7 @@
   "supported": {
     "DELETE comments/{comment_id}": "comments.deleteComment",
     "DELETE filters/{filter_id}": "filters.deleteFilter",
+    "DELETE folders/{folder_id}": "folders.deleteFolder",
     "DELETE labels/{label_id}": "labels.deleteLabel",
     "DELETE projects/{project_id}": "projects.deleteProject",
     "DELETE reminders/{reminder_id}": "reminders.deleteReminder",
@@ -18,6 +19,8 @@
     "GET activities": "activities.getActivities",
     "GET comments": "comments.getComments",
     "GET comments/{comment_id}": "comments.getCommentById",
+    "GET folders": "folders.getFolders",
+    "GET folders/{folder_id}": "folders.getFolderById",
     "GET labels": "labels.getLabels",
     "GET labels/search": "labels.searchLabels",
     "GET labels/shared": "labels.getSharedLabels",
@@ -41,8 +44,12 @@
     "GET tasks/filter": "tasks.getTasksByFilter",
     "GET tasks/{task_id}": "tasks.getTaskById",
     "GET user": "user.getUser",
+    "GET workspaces": "workspaces.getWorkspaces",
+    "GET workspaces/{workspace_id}": "workspaces.getWorkspaceById",
     "POST comments": "comments.createComment",
     "POST comments/{comment_id}": "comments.updateComment",
+    "POST folders": "folders.createFolder",
+    "POST folders/{folder_id}": "folders.updateFolder",
     "POST labels": "labels.createLabel",
     "POST labels/shared/remove": "labels.removeSharedLabel",
     "POST labels/shared/rename": "labels.renameSharedLabel",
@@ -65,15 +72,7 @@
     "POST tasks/{task_id}/reopen": "tasks.reopenTask",
     "POST uploads": "uploads.uploadFile"
   },
-  "tracked": {
-    "DELETE folders/{folder_id}": 33,
-    "GET folders": 33,
-    "GET folders/{folder_id}": 33,
-    "GET workspaces": 33,
-    "GET workspaces/{workspace_id}": 33,
-    "POST folders": 33,
-    "POST folders/{folder_id}": 33
-  },
+  "tracked": {},
   "notPlanned": [
     "DELETE access_tokens",
     "DELETE emails",
