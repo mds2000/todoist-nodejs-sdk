@@ -505,6 +505,8 @@ try {
 }
 ```
 
+`error.message` includes the argument that Todoist rejected and why, when the API says so: `Todoist API error (400): Invalid argument value (file_attachment: file_url contains disallowed URL)`. The text can change, so use `status` and `errorTag` in code.
+
 ### Rate Limits
 
 When Todoist rate-limits a request, the SDK throws a `TodoistError` with `status` 429 and, when the API provides it, `retryAfter` in seconds. It does not retry for you:

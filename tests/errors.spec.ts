@@ -70,6 +70,27 @@ describe('Error handling', () => {
     expect(err.retryAfter).toBe(7);
   });
 
+  it.each([
+    [{ argument: 'color', explanation: `unknown ${SECRET}` }, ' (color: unknown [REDACTED])'],
+    [{ argument: 'color', expected: 'Invalid color' }, ' (color: Invalid color)'],
+    [{ argument: 'color', explanation: 'first', expected: 'second' }, ' (color: first)'],
+    [{ argument: 'color', explanation: '', expected: 3 }, ' (color)'],
+    [{ argument: 'color' }, ' (color)'],
+    [{ explanation: 'unknown color' }, ' (unknown color)'],
+    [{ argument: 7, explanation: { a: 1 } }, ''],
+    [{ argument: '', explanation: null }, ''],
+    [{ retry_after: 7, command: 'other' }, ''],
+    [{}, ''],
+    [null, ''],
+    ['text', ''],
+  ])('adds the explanation in error_extra %j to the message', async (error_extra, suffix) => {
+    mockFetch.mockResolvedValue(errorResponse(400, { error: 'Invalid argument value', error_extra }));
+    await expect(todoist.projects.getProjects()).rejects.toMatchObject({
+      message: `Todoist API error (400): Invalid argument value${suffix}`,
+      status: 400,
+    });
+  });
+
   it('handles a non-JSON error body', async () => {
     mockFetch.mockResolvedValue({
       ok: false,
