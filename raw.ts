@@ -58,6 +58,9 @@ export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
 
 export type RawActivityEvent = Schemas['ActivityEvents'];
 
+export type RawWorkspace = Schemas['WorkspaceSyncView'];
+export type RawFolder = Schemas['FolderOrderKeyRestView'];
+
 export type RawFilter = Schemas['FilterSyncView'];
 export type RawSyncLabel = Schemas['LabelSyncView'];
 /** Comments of tasks have `item_id`, and comments of projects have `project_id`. */

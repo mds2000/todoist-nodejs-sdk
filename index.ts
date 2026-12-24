@@ -2,6 +2,7 @@ import { HttpClient } from './http';
 import { createActivitiesResource } from './resources/activities';
 import { createCommentsResource } from './resources/comments';
 import { createFiltersResource } from './resources/filters';
+import { createFoldersResource } from './resources/folders';
 import { createLabelsResource } from './resources/labels';
 import { createProjectsResource } from './resources/projects';
 import { createRemindersResource } from './resources/reminders';
@@ -10,6 +11,7 @@ import { createSyncResource } from './resources/sync';
 import { createTasksResource } from './resources/tasks';
 import { createUploadsResource } from './resources/uploads';
 import { createUserResource } from './resources/user';
+import { createWorkspacesResource } from './resources/workspaces';
 import type { TodoistArgs } from './types';
 
 export * from './types';
@@ -32,6 +34,8 @@ export class Todoist {
   public readonly reminders: ReturnType<typeof createRemindersResource>;
   public readonly uploads: ReturnType<typeof createUploadsResource>;
   public readonly activities: ReturnType<typeof createActivitiesResource>;
+  public readonly workspaces: ReturnType<typeof createWorkspacesResource>;
+  public readonly folders: ReturnType<typeof createFoldersResource>;
   public readonly sync: ReturnType<typeof createSyncResource>;
 
   constructor(args: TodoistArgs) {
@@ -46,6 +50,8 @@ export class Todoist {
     this.reminders = createRemindersResource(http);
     this.uploads = createUploadsResource(http);
     this.activities = createActivitiesResource(http);
+    this.workspaces = createWorkspacesResource(http);
+    this.folders = createFoldersResource(http);
     this.sync = createSyncResource(http);
   }
 }

@@ -77,8 +77,8 @@ console.log(stats.karma, stats.goals.currentDailyStreak.count);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getSharedLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getSharedLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getSharedLabels`, `getComments`, `getReminders`, `getActivities`, `getFolders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getSharedLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`, `getFoldersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -440,6 +440,28 @@ const events = await todoist.activities.getActivities({
 
 The API calls tasks `item` and comments `note`. The SDK uses `task` and `comment`, both in filters and in results.
 
+### Workspaces and folders
+
+For teams. The `workspaceId` and `folderId` of a project tell where it is.
+
+```typescript
+// Every workspace that you are a member of
+const workspaces = await todoist.workspaces.getWorkspaces();
+
+// Get a specific workspace
+const workspace = await todoist.workspaces.getWorkspaceById('workspace-id');
+
+// Folders of a workspace
+const folders = await todoist.folders.getFolders({ workspaceId: workspace.id });
+
+// Create, rename and delete a folder (its projects are kept, outside the folder)
+const folder = await todoist.folders.createFolder({ name: 'Design', workspaceId: workspace.id });
+await todoist.folders.updateFolder({ folderId: folder.id, name: 'Product design' });
+await todoist.folders.deleteFolder(folder.id);
+```
+
+The invite code of a workspace is never part of the result, because anyone who has it can join.
+
 ### Sync
 
 `sync` reads and changes many things in one request, through the `/sync` endpoint that the Todoist apps use.
@@ -653,6 +675,20 @@ new Todoist({ apiKey: string });
 - `getActivities(request?: GetActivitiesRequest): Promise<ActivityEvent[]>`
 - `getActivitiesPage(request?: GetActivitiesPageRequest): Promise<Paginated<ActivityEvent>>`
 
+##### Workspaces
+
+- `getWorkspaces(): Promise<Workspace[]>`
+- `getWorkspaceById(workspaceId: string): Promise<Workspace>`
+
+##### Folders
+
+- `getFolders(request: { workspaceId, limit? }): Promise<Folder[]>`
+- `getFoldersPage(request: { workspaceId, cursor?, limit? }): Promise<Paginated<Folder>>`
+- `getFolderById(folderId: string): Promise<Folder>`
+- `createFolder(request: CreateFolderRequest): Promise<Folder>`
+- `updateFolder(request: UpdateFolderRequest): Promise<Folder>`
+- `deleteFolder(folderId: string): Promise<void>`
+
 ##### Sync
 
 - `read(request: SyncReadRequest): Promise<SyncReadResult>`
@@ -674,6 +710,8 @@ import {
   type Section,
   type Label,
   type Filter,
+  type Workspace,
+  type Folder,
   type Comment,
   type User,
   type ProductivityStats,
