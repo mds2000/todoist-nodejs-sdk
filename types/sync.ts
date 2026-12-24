@@ -237,7 +237,7 @@ interface SyncCommandBase<Type extends string, Args> {
   args: Args;
   /**
    * Any text of your own that stands for the ID of the object to create, so that later commands in the same call can use
-   * it. The real ID is in `tempIdMapping`.
+   * it. The real ID is in `tempIdMapping`: set `tempId` in the commands whose new ID you need.
    */
   tempId?: string;
   /**
@@ -269,6 +269,6 @@ export interface SyncWriteResult {
   ok: boolean;
   /** One entry per command, in the order they were sent. */
   results: SyncCommandResult[];
-  /** Real IDs of the created objects, by `tempId`. */
+  /** Real IDs of the created objects, by `tempId`. Those created without a `tempId` are not included. */
   tempIdMapping: Record<string, string>;
 }

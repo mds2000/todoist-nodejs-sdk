@@ -164,7 +164,12 @@ describe('sync', () => {
           temp_id: 'p1',
           args: { name: 'Moving', is_favorite: false },
         },
-        { type: 'item_add', uuid: 'my-uuid', args: { content: 'Pack & go + 100%', project_id: 'p1', day_order: 0 } },
+        {
+          type: 'item_add',
+          uuid: 'my-uuid',
+          temp_id: expect.stringMatching(UUID),
+          args: { content: 'Pack & go + 100%', project_id: 'p1', day_order: 0 },
+        },
       ]);
       expect(result).toEqual({
         ok: true,
@@ -174,6 +179,26 @@ describe('sync', () => {
         ],
         tempIdMapping: { p1: '6X6HrhXfQ9857XVG' },
       });
+    });
+
+    it('generates a temporary ID only for commands that create something, and leaves it out of the result', async () => {
+      mockFetch.mockImplementation(async (_url, { body }) => {
+        const commands: { uuid: string; temp_id?: string }[] = JSON.parse(body.get('commands'));
+        return okResponse({
+          sync_status: Object.fromEntries(commands.map(({ uuid }) => [uuid, 'ok'])),
+          temp_id_mapping: Object.fromEntries(commands.flatMap(({ temp_id }) => (temp_id ? [[temp_id, 'real']] : []))),
+        });
+      });
+      const result = await todoist.sync.write([
+        { type: 'label_add', args: { name: 'a' } },
+        { type: 'reminder_add', args: { itemId: 't1', type: 'relative', minuteOffset: 30 } },
+        { type: 'label_add', tempId: 'mine', args: { name: 'b' } },
+        { type: 'item_close', args: { id: 't1' } },
+      ]);
+      const tempIds = sentCommands().map((command: { temp_id?: string }) => command.temp_id);
+      expect(tempIds).toEqual([expect.stringMatching(UUID), expect.stringMatching(UUID), 'mine', undefined]);
+      expect(tempIds[0]).not.toBe(tempIds[1]);
+      expect(result.tempIdMapping).toEqual({ mine: 'real' });
     });
 
     it('converts due dates and attachments, and keeps null and empty values', async () => {
