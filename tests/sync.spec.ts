@@ -232,7 +232,7 @@ describe('sync', () => {
       const error = results[1]?.error;
       expect(error).toBeInstanceOf(TodoistError);
       expect(error).toMatchObject({
-        message: 'Todoist API error (400): Invalid token [REDACTED]',
+        message: 'Todoist API error (400): Invalid token [REDACTED] (file_url)',
         status: 400,
         retryAfter: 3,
         errorTag: 'INVALID_ARGUMENT_VALUE',
