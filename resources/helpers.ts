@@ -1,15 +1,26 @@
-import { TodoistError, type AttachFileRequest, type Comment } from '../types';
+import { flattenTaskTree, toItemAddArgs, validateTaskTree, type TaskEntry } from '../task-tree';
+import {
+  TodoistError,
+  type AttachFileRequest,
+  type Comment,
+  type CreateTaskTreeRequest,
+  type CreateTaskTreeResult,
+} from '../types';
 import { validateCommentParent, validateFilters } from '../validation';
 import type { createCommentsResource } from './comments';
+import type { createSectionsResource } from './sections';
+import { MAX_COMMANDS, type createSyncResource } from './sync';
 import type { createUploadsResource } from './uploads';
 
 interface HelperResources {
   comments: ReturnType<typeof createCommentsResource>;
+  sections: ReturnType<typeof createSectionsResource>;
+  sync: ReturnType<typeof createSyncResource>;
   uploads: ReturnType<typeof createUploadsResource>;
 }
 
 /** Methods that make several requests. They only use the public methods of the other resources. */
-export const createHelpersResource = ({ comments, uploads }: HelperResources) => ({
+export const createHelpersResource = ({ comments, sections, sync, uploads }: HelperResources) => ({
   /**
    * Uploads a file, adds it to a task or a project as a new comment, and returns the comment. Needs exactly one of
    * `taskId` and `projectId`. Makes 2 requests.
@@ -55,5 +66,87 @@ export const createHelpersResource = ({ comments, uploads }: HelperResources) =>
       }
       throw error;
     }
+  },
+  /**
+   * Creates tasks with nested subtasks, in the given order, and returns their IDs in a tree of the same shape. Makes 1
+   * request for every 100 tasks, and 1 more to find the project when there is a `sectionId` without a `projectId`.
+   *
+   * **A task that fails does not throw**: check `ok`, and the `error` of each task. Its subtasks are not created, and
+   * the other tasks are. When a request after the first one fails, its tasks and the ones that were not sent yet have
+   * an `error`. If that error has no `status`, or it is 500 or more, some tasks of that request may exist.
+   *
+   * @throws {TodoistError} When there are no tasks, a task has no `content` or has fields that cannot go together, or an
+   * ID is empty. With `status` when the section does not exist or Todoist rejects the whole first request.
+   *
+   * @example
+   * const { ok, tasks } = await todoist.helpers.createTaskTree({
+   *   projectId: 'project-id',
+   *   tasks: [
+   *     {
+   *       content: 'Trip',
+   *       subtasks: [{ content: 'Book flights', priority: 4 }, { content: 'Pack', dueString: 'friday' }],
+   *     },
+   *   ],
+   * });
+   */
+  createTaskTree: async (request: CreateTaskTreeRequest): Promise<CreateTaskTreeResult> => {
+    const entries = flattenTaskTree(request?.tasks ?? []);
+    validateTaskTree(entries, 'createTaskTree');
+    validateFilters(request, ['projectId', 'sectionId', 'parentId'], 'createTaskTree');
+
+    const { sectionId, parentId } = request;
+    // `item_add` uses the Inbox when there is no project, even with a section.
+    const projectId =
+      request.projectId ?? (sectionId && !parentId ? (await sections.getSectionById(sectionId)).projectId : undefined);
+
+    const toCommand = ({ task, tempId, parent }: TaskEntry) => ({
+      type: 'item_add' as const,
+      tempId,
+      args: {
+        ...toItemAddArgs(task),
+        // The parent is in the same request when it has no ID yet.
+        ...(parent ? { parentId: parent.result.id ?? parent.tempId } : { projectId, sectionId, parentId }),
+      },
+    });
+    const parentFailed = ({ result, parent }: TaskEntry): boolean => {
+      if (!parent?.result.error) return false;
+      result.error = new TodoistError('Not created, because its parent task was not created');
+      return true;
+    };
+
+    const pending = [...entries];
+    let requests = 0;
+    while (pending.length > 0) {
+      const batch: TaskEntry[] = [];
+      while (pending.length > 0 && batch.length < MAX_COMMANDS) {
+        const entry = pending.shift()!;
+        if (!parentFailed(entry)) batch.push(entry);
+      }
+      if (batch.length === 0) break;
+
+      try {
+        const { results, tempIdMapping } = await sync.write(batch.map(toCommand));
+        requests += 1;
+        batch.forEach((entry, index) => {
+          entry.result.id = tempIdMapping[entry.tempId] ?? null;
+          const error = results[index]?.error;
+          // Todoist only says that the ID of the parent is not valid.
+          if (error && !parentFailed(entry)) entry.result.error = error;
+        });
+      } catch (error) {
+        if (requests === 0 || !(error instanceof TodoistError)) throw error;
+        // Throwing would hide the IDs of the tasks that already exist.
+        for (const { result } of batch) result.error = error;
+        for (const { result } of pending) {
+          result.error = new TodoistError('Not sent, because an earlier request failed');
+        }
+        break;
+      }
+    }
+
+    return {
+      ok: entries.every(({ result }) => !result.error),
+      tasks: entries.filter(({ parent }) => !parent).map(({ result }) => result),
+    };
   },
 });

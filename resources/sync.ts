@@ -14,7 +14,7 @@ import {
 import { validateFilters } from '../validation';
 
 /** Most commands that the API accepts in one request. */
-const MAX_COMMANDS = 100;
+export const MAX_COMMANDS = 100;
 
 /** `notes` also returns the comments of projects, in `project_notes`. */
 const RAW_RESOURCE_TYPES: Record<SyncResourceType, string> = {
