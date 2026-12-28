@@ -1,5 +1,5 @@
-/** Team workspace, whose projects are shared with its members. */
-export interface Workspace {
+/** The fields of a workspace (team) that `getWorkspaces` returns. `getWorkspaceById` returns the rest. */
+export interface WorkspaceSummary {
   id: string;
   name: string;
   /** Empty when the workspace has none. */
@@ -8,15 +8,7 @@ export interface Workspace {
   creatorId: string;
   /** Date and time in ISO 8601 format, e.g. `2025-01-15T10:30:00Z`, or `null` if unknown. */
   createdAt: string | null;
-  /** Your role in the workspace, or `null` when you are not part of it. */
-  role: 'ADMIN' | 'MEMBER' | 'GUEST' | null;
   plan: 'STARTER' | 'BUSINESS';
-  /** `null` when you are not a member, for example as a guest. */
-  currentMemberCount: number | null;
-  /** Active projects. `null` when you are not a member, for example as a guest. */
-  currentActiveProjects: number | null;
-  /** Emails with a pending invitation. Empty when you are not a member. */
-  pendingInvitations: string[];
   isGuestAllowed: boolean;
   /** Whether people can join with a link. `null` when you are not a member. */
   isLinkSharingEnabled: boolean | null;
@@ -28,9 +20,21 @@ export interface Workspace {
   domainDiscovery: boolean;
   /** Whether only people with an email of the allowed domains can be members. */
   restrictEmailDomains: boolean;
+  isDeleted: boolean;
+}
+
+/** Team workspace, whose projects are shared with its members. */
+export interface Workspace extends WorkspaceSummary {
+  /** Your role in the workspace, or `null` when you are not part of it. */
+  role: 'ADMIN' | 'MEMBER' | 'GUEST' | null;
+  /** `null` when you are not a member, for example as a guest. */
+  currentMemberCount: number | null;
+  /** Active projects. `null` when you are not a member, for example as a guest. */
+  currentActiveProjects: number | null;
+  /** Emails with a pending invitation. Empty when you are not a member. */
+  pendingInvitations: string[];
   /** Whether the workspace is collapsed in your sidebar. */
   isCollapsed: boolean;
-  isDeleted: boolean;
   /** URL of a 35px image, or `null` when the workspace has no logo. */
   logoSmall: string | null;
   /** URL of a 60px image, or `null` when the workspace has no logo. */

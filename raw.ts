@@ -59,6 +59,23 @@ export type RawReminderDueInput = Schemas['ReminderDueAttribute'];
 export type RawActivityEvent = Schemas['ActivityEvents'];
 
 export type RawWorkspace = Schemas['WorkspaceSyncView'];
+/**
+ * What `GET /workspaces` really returns. The spec says `WorkspaceSyncView`, but the API sends the IDs as numbers and
+ * `date_created` instead of `created_at`, and leaves out the role, the counts, the invitations and the logos.
+ */
+export type RawWorkspaceSummary = Pick<
+  RawWorkspace,
+  | 'name'
+  | 'description'
+  | 'plan'
+  | 'is_guest_allowed'
+  | 'is_link_sharing_enabled'
+  | 'is_trial_pending'
+  | 'domain_name'
+  | 'domain_discovery'
+  | 'restrict_email_domains'
+  | 'is_deleted'
+> & { id: string | number; creator_id: string | number; created_at?: string | null; date_created?: string | null };
 export type RawFolder = Schemas['FolderOrderKeyRestView'];
 
 export type RawFilter = Schemas['FilterSyncView'];

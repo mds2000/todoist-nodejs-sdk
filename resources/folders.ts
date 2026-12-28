@@ -73,7 +73,7 @@ export const createFoldersResource = (http: HttpClient) => {
       return mapFolder(response);
     },
     /**
-     * Creates an empty folder in a workspace and returns it.
+     * Creates an empty folder at the bottom of a workspace and returns it.
      *
      * @throws {TodoistError} When `name` or `workspaceId` is missing. With `status` when Todoist rejects the folder: for
      * example, when the limit of folders of the workspace's plan is reached.
@@ -92,20 +92,17 @@ export const createFoldersResource = (http: HttpClient) => {
       const response = await http.callTodoistApi<RawFolder>({
         resource: resources.folders,
         method: Method.Post,
-        // `undefined` fields are omitted when the body is serialized.
         body: {
           name: request.name,
           workspace_id: request.workspaceId,
-          default_order_key: request.defaultOrderKey,
         } satisfies BodyKeys<'create_folder_api_v1_folders_post'>,
       });
       return mapFolder(response);
     },
     /**
-     * Updates a folder and returns it. Omitted fields keep their value; at least one is required.
+     * Renames a folder and returns it.
      *
-     * @throws {TodoistError} When `folderId` is missing or there is no field to update. With `status` 404 when the
-     * folder does not exist.
+     * @throws {TodoistError} When `folderId` or `name` is missing. With `status` 404 when the folder does not exist.
      *
      * @example
      * const folder = await todoist.folders.updateFolder({ folderId: 'folder-id', name: 'Product design' });
@@ -115,19 +112,14 @@ export const createFoldersResource = (http: HttpClient) => {
         throw new TodoistError('folderId is required to updateFolder');
       }
 
-      // `undefined` fields are omitted when the body is serialized.
-      const body = {
-        name: request.name,
-        default_order_key: request.defaultOrderKey,
-      } satisfies BodyKeys<'update_folder_api_v1_folders__folder_id__post'>;
-      if (Object.values(body).every((value) => value === undefined)) {
-        throw new TodoistError('name or defaultOrderKey is required to updateFolder');
+      if (!request.name) {
+        throw new TodoistError('name is required to updateFolder');
       }
 
       const response = await http.callTodoistApi<RawFolder>({
         resource: `${resources.folders}/${pathId(request.folderId)}`,
         method: Method.Post,
-        body,
+        body: { name: request.name } satisfies BodyKeys<'update_folder_api_v1_folders__folder_id__post'>,
       });
       return mapFolder(response);
     },

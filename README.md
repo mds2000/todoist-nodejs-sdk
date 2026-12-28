@@ -445,10 +445,10 @@ The API calls tasks `item` and comments `note`. The SDK uses `task` and `comment
 For teams. The `workspaceId` and `folderId` of a project tell where it is.
 
 ```typescript
-// Every workspace that you are a member of
+// Every workspace that you are a member of, with the main fields
 const workspaces = await todoist.workspaces.getWorkspaces();
 
-// Get a specific workspace
+// One workspace with every field, such as your role and the number of members
 const workspace = await todoist.workspaces.getWorkspaceById('workspace-id');
 
 // Folders of a workspace
@@ -677,7 +677,7 @@ new Todoist({ apiKey: string });
 
 ##### Workspaces
 
-- `getWorkspaces(): Promise<Workspace[]>`
+- `getWorkspaces(): Promise<WorkspaceSummary[]>`
 - `getWorkspaceById(workspaceId: string): Promise<Workspace>`
 
 ##### Folders
@@ -711,6 +711,7 @@ import {
   type Label,
   type Filter,
   type Workspace,
+  type WorkspaceSummary,
   type Folder,
   type Comment,
   type User,

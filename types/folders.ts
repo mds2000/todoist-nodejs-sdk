@@ -7,7 +7,7 @@ export interface Folder {
   workspaceId: string;
   /**
    * Position in the shared order of the workspace, among its folders and projects, which sort by comparing keys as text.
-   * `null` until Todoist assigns it.
+   * Todoist assigns it: the API ignores the key sent when a folder is created or updated. `null` until it is assigned.
    */
   defaultOrderKey: string | null;
   isDeleted: boolean;
@@ -22,20 +22,9 @@ export interface GetFoldersPageRequest extends Omit<GetFoldersRequest, 'limit'>,
 export interface CreateFolderRequest {
   name: string;
   workspaceId: string;
-  /**
-   * Position among the folders and projects of the workspace, which sort by comparing keys as text. Only `0-9`, `A-Z`
-   * and `a-z`. Omit it to add the folder at the bottom.
-   */
-  defaultOrderKey?: string;
 }
 
-/** Besides `folderId`, at least one field is required. */
 export interface UpdateFolderRequest {
   folderId: string;
-  name?: string;
-  /**
-   * Position among the folders and projects of the workspace, which sort by comparing keys as text. Only `0-9`, `A-Z`
-   * and `a-z`.
-   */
-  defaultOrderKey?: string;
+  name: string;
 }

@@ -65,43 +65,37 @@ describe('Todoist Folders', () => {
 
   it('createFolder sends every field in snake_case', async () => {
     mockFetch.mockResolvedValue(okResponse(rawFolder()));
-    const request = { name: 'Design', workspaceId: '123456', defaultOrderKey: 'a1V' };
+    const request = { name: 'Design', workspaceId: '123456' };
     await expect(todoist.folders.createFolder(request)).resolves.toEqual(expectedFolder);
     expect(mockFetch.mock.calls[0][0]).toBe(`${API}folders`);
     expect(mockFetch.mock.calls[0][1].method).toBe('POST');
-    expect(sentBody()).toEqual({ name: 'Design', workspace_id: '123456', default_order_key: 'a1V' });
+    expect(sentBody()).toEqual({ name: 'Design', workspace_id: '123456' });
   });
 
-  it('createFolder omits undefined fields and requires name and workspaceId', async () => {
-    mockFetch.mockResolvedValue(okResponse(rawFolder()));
-    await todoist.folders.createFolder({ name: 'a', workspaceId: '1', defaultOrderKey: undefined });
-    expect(sentBody()).toEqual({ name: 'a', workspace_id: '1' });
+  it('createFolder requires name and workspaceId', async () => {
     await expect(todoist.folders.createFolder({ name: '', workspaceId: '1' })).rejects.toThrow(
       'name is required to createFolder',
     );
     await expect(todoist.folders.createFolder({ name: 'a', workspaceId: '' })).rejects.toThrow(
       'workspaceId is required to createFolder',
     );
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [{ name: 'New' }, { name: 'New' }],
-    [{ defaultOrderKey: 'a2' }, { default_order_key: 'a2' }],
-  ])('updateFolder sends only %j, without folderId', async (fields, body) => {
+  it('updateFolder sends the name, without folderId', async () => {
     mockFetch.mockResolvedValue(okResponse(rawFolder()));
-    await expect(todoist.folders.updateFolder({ folderId: '1234', ...fields })).resolves.toEqual(expectedFolder);
+    await expect(todoist.folders.updateFolder({ folderId: '1234', name: 'New' })).resolves.toEqual(expectedFolder);
     expect(mockFetch.mock.calls[0][0]).toBe(`${API}folders/1234`);
     expect(mockFetch.mock.calls[0][1].method).toBe('POST');
-    expect(sentBody()).toEqual(body);
+    expect(sentBody()).toEqual({ name: 'New' });
   });
 
-  it('updateFolder requires folderId and at least one field', async () => {
+  it('updateFolder requires folderId and name', async () => {
     await expect(todoist.folders.updateFolder({ folderId: '', name: 'a' })).rejects.toThrow(
       'folderId is required to updateFolder',
     );
-    await expect(todoist.folders.updateFolder({ folderId: '1', name: undefined })).rejects.toThrow(
-      'name or defaultOrderKey is required to updateFolder',
+    await expect(todoist.folders.updateFolder({ folderId: '1', name: '' })).rejects.toThrow(
+      'name is required to updateFolder',
     );
     expect(mockFetch).not.toHaveBeenCalled();
   });
