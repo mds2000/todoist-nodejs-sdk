@@ -451,6 +451,18 @@ console.log(tasks[0]?.id, tasks[0]?.subtasks[0]?.id);
 
 A task that fails does not throw. When `ok` is `false`, look for the `error` of each task: its subtasks are not created, and the other tasks are.
 
+```typescript
+// Get a whole project as one object
+const { project, sections, tasks } = await todoist.helpers.exportProject({
+  projectId: 'project-id',
+  includeComments: true, // optional
+});
+tasks[0]?.subtasks; // tasks without a section, as a tree
+sections[0]?.tasks; // tasks of each section, also as a tree
+```
+
+It has the active tasks and sections. `includeComments` reads the comments of the whole account, because Todoist only lists them one task at a time: it makes one of the 100 full syncs that Todoist allows every 15 minutes.
+
 ### Activity log
 
 What happened to projects, sections, tasks and comments. The user's Todoist plan decides whether the log is available and how many days of history it keeps. The log can be very long, so set a date range or a `limit`.
@@ -741,6 +753,7 @@ new Todoist({ apiKey: string });
 
 - `attachFile(request: AttachFileRequest): Promise<Comment>`
 - `createTaskTree(request: CreateTaskTreeRequest): Promise<CreateTaskTreeResult>`
+- `exportProject(request: { projectId, includeComments? }): Promise<ExportedProject>`
 
 ## TypeScript Support
 

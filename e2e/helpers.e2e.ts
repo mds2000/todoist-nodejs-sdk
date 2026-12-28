@@ -1,5 +1,5 @@
-import type { Task } from '../index';
-import { createProject, date, expectStatus, ids, itWithoutPlan, tag, todoist } from './helpers';
+import type { ExportedTask, Task } from '../index';
+import { createProject, date, expectStatus, ids, itWithoutPlan, tag, todoist, workspaceId } from './helpers';
 
 const { helpers } = todoist;
 
@@ -117,5 +117,47 @@ describe('helpers', () => {
       expect(ok).toBe(true);
       expect(contents(await tasks.getTasks({ parentId: created[0]!.id! }))).toEqual(contents(subtasks as Task[]));
     });
+  });
+
+  it('exportProject returns what createTaskTree created, with the comments', async () => {
+    const root = await createProject('export', { workspaceId });
+    const section = await todoist.sections.createSection({ name: 's', projectId: root.id });
+    const empty = await todoist.sections.createSection({ name: 'empty', projectId: root.id });
+    const inSection = await helpers.createTaskTree({
+      sectionId: section.id,
+      tasks: [{ content: 'b', subtasks: [{ content: 'b2' }, { content: 'b1' }] }],
+    });
+    await helpers.createTaskTree({ projectId: root.id, tasks: [{ content: 'c' }, { content: 'a' }] });
+    const commented = inSection.tasks[0]!.subtasks[0]!.id!;
+    for (const content of ['first', 'second']) await todoist.comments.createComment({ taskId: commented, content });
+    await todoist.comments.createComment({ projectId: root.id, content: 'on the project' });
+
+    const result = await helpers.exportProject({ projectId: root.id, includeComments: true });
+
+    type Shape = [string, string[], Shape[]];
+    const shape = (list: ExportedTask[]): Shape[] =>
+      list.map(({ content, comments, subtasks }) => [content, comments!.map((c) => c.content), shape(subtasks)]);
+    expect(result.project.id).toBe(root.id);
+    expect(shape(result.tasks)).toEqual([
+      ['c', [], []],
+      ['a', [], []],
+    ]);
+    expect(result.sections.map(({ id, tasks }) => [id, shape(tasks)])).toEqual([
+      [
+        section.id,
+        [
+          [
+            'b',
+            [],
+            [
+              ['b2', ['first', 'second'], []],
+              ['b1', [], []],
+            ],
+          ],
+        ],
+      ],
+      [empty.id, []],
+    ]);
+    expect(result.comments!.map(({ content }) => content)).toEqual(['on the project']);
   });
 });
