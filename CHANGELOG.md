@@ -1,5 +1,19 @@
 # todoist-nodejs-sdk
 
+## 0.4.0
+
+### Minor Changes
+
+- 037c08a: The message of `TodoistError` now includes the argument that Todoist rejected and why, when the API says so.
+- e2e821b: Add the `filters` namespace, to manage saved filters: `getFilters`, `createFilter`, `updateFilter` and `deleteFilter`.
+- 238ac72: Add `workspaceId` to `createProject`, to create a project in a workspace, and `folderId` to `updateProject`, to move a workspace project into a folder or out of it (`null`).
+- b6b127f: Add the `sync` namespace, for the `/sync` endpoint. `sync.read` returns several kinds of data in one request, and then only what changed since the last one. `sync.write` sends up to 100 changes in one request, including saved filters.
+- ba2735c: Add the `workspaces` namespace, to read the workspaces of the user (`getWorkspaces`, `getWorkspaceById`), and the `folders` namespace, to manage their folders (`getFolders`, `getFoldersPage`, `getFolderById`, `createFolder`, `updateFolder`, `deleteFolder`).
+
+### Patch Changes
+
+- d779e02: Document three behaviours of Todoist: it ignores `duration` in `createTask` and `updateTask`, without an error, when the user's plan does not include durations; `getSectionById` and `getCommentById` still return what was deleted, with `isDeleted: true`; and `unarchiveProject` returns a sub-project without its parent.
+
 ## 0.3.0
 
 ### Minor Changes
