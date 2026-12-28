@@ -149,6 +149,8 @@ export interface CreateProjectRequest {
   description?: string;
   /** ID of the parent project, to create a sub-project. */
   parentId?: string | number;
+  /** ID of the workspace to create the project in. Omit it to create a personal project. */
+  workspaceId?: string;
   /** Color name, such as `berry_red`, or its numeric ID. `charcoal` by default. */
   color?: string | number;
   /** `false` by default. */
@@ -169,4 +171,6 @@ export interface UpdateProjectRequest {
   viewStyle?: string;
   /** Whether the project is collapsed in your view. */
   isCollapsed?: boolean;
+  /** ID of the folder to move the project into, or `null` to take it out of its folder. Only for workspace projects. */
+  folderId?: string | null;
 }

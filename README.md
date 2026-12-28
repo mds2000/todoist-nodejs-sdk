@@ -458,6 +458,11 @@ const folders = await todoist.folders.getFolders({ workspaceId: workspace.id });
 const folder = await todoist.folders.createFolder({ name: 'Design', workspaceId: workspace.id });
 await todoist.folders.updateFolder({ folderId: folder.id, name: 'Product design' });
 await todoist.folders.deleteFolder(folder.id);
+
+// Create a project in the workspace, move it into a folder, and take it out
+const project = await todoist.projects.createProject({ name: 'New logo', workspaceId: workspace.id });
+await todoist.projects.updateProject({ projectId: project.id, folderId: 'folder-id' });
+await todoist.projects.updateProject({ projectId: project.id, folderId: null });
 ```
 
 The invite code of a workspace is never part of the result, because anyone who has it can join.

@@ -189,7 +189,8 @@ export const createProjectsResource = (http: HttpClient) => {
       };
     },
     /**
-     * Creates a personal project and returns it.
+     * Creates a project and returns it. It is a personal project, unless `workspaceId` is given. To put it in a folder of
+     * the workspace, use `updateProject` with `folderId`.
      *
      * @throws {TodoistError} When `name` is missing. With `status` when Todoist rejects the project: for example, when
      * the limit of active projects of the user's plan is reached.
@@ -214,6 +215,7 @@ export const createProjectsResource = (http: HttpClient) => {
           name: request.name,
           description: request.description,
           parent_id: request.parentId,
+          workspace_id: request.workspaceId,
           color: request.color,
           is_favorite: request.isFavorite,
           view_style: request.viewStyle,
@@ -249,6 +251,7 @@ export const createProjectsResource = (http: HttpClient) => {
           is_favorite: request.isFavorite,
           view_style: request.viewStyle,
           is_collapsed: request.isCollapsed,
+          folder_id: request.folderId,
         } satisfies BodyKeys<'update_project_api_v1_projects__project_id__post'>,
       });
       return mapProject(response);

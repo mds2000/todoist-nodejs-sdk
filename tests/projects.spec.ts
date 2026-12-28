@@ -351,6 +351,7 @@ describe('Todoist Projects', () => {
         name: 'New',
         description: '',
         parentId: 'p1',
+        workspaceId: '123456',
         color: 'blue',
         isFavorite: false,
         viewStyle: 'board',
@@ -359,6 +360,7 @@ describe('Todoist Projects', () => {
         name: 'New',
         description: '',
         parent_id: 'p1',
+        workspace_id: '123456',
         color: 'blue',
         is_favorite: false,
         view_style: 'board',
@@ -386,6 +388,13 @@ describe('Todoist Projects', () => {
         is_favorite: false,
         is_collapsed: false,
       });
+    });
+
+    it.each(['1234', null])('updateProject sends folderId %j', async (folderId) => {
+      mockFetch.mockResolvedValue(okResponse(rawWorkspaceProject({ folder_id: folderId })));
+      const project = await todoist.projects.updateProject({ projectId: '123', folderId });
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ folder_id: folderId });
+      expect(project.folderId).toBe(folderId);
     });
 
     it('updateProject requires projectId', async () => {
