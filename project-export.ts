@@ -1,10 +1,15 @@
-import type { ExportedProject, ExportedTask, Project, Section, SyncComment, Task } from './types';
+import type { Comment, ExportedProject, ExportedTask, Project, Section, SyncComment, Task } from './types';
+
+/** Returns a sorted copy, oldest first. */
+export const sortByDate = <T extends Comment>(comments: readonly T[]): T[] => {
+  const time = ({ postedAt }: T) => (postedAt ? Date.parse(postedAt) : 0);
+  return [...comments].sort((a, b) => time(a) - time(b));
+};
 
 /** Comments by the ID of their task or project, oldest first. */
 export const groupComments = (comments: readonly SyncComment[]): Map<string, SyncComment[]> => {
   const groups = new Map<string, SyncComment[]>();
-  const time = ({ postedAt }: SyncComment) => (postedAt ? Date.parse(postedAt) : 0);
-  for (const comment of [...comments].sort((a, b) => time(a) - time(b))) {
+  for (const comment of sortByDate(comments)) {
     const parentId = comment.taskId ?? comment.projectId;
     if (!parentId) continue;
     const group = groups.get(parentId);

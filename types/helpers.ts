@@ -1,10 +1,10 @@
-import type { CommentParent, CreateCommentRequest } from './comments';
+import type { CommentParent, CreateCommentRequest, FileAttachment } from './comments';
 import type { TodoistError } from './common';
 import type { Project } from './projects';
 import type { Section } from './sections';
 import type { SyncComment } from './sync';
 import type { CreateTaskRequest, Task } from './tasks';
-import type { UploadFileRequest } from './uploads';
+import type { BlobLike, UploadFileRequest } from './uploads';
 
 /** Needs exactly one of `taskId` and `projectId`. */
 export type AttachFileRequest = CommentParent &
@@ -74,3 +74,25 @@ export interface ExportedProject {
   /** Comments of the project itself, oldest first. Only with `includeComments`. */
   comments?: SyncComment[];
 }
+
+/** Needs exactly one of `taskId`, `sectionId` and `projectId`. */
+export type GetAttachmentsRequest =
+  | { taskId: string; sectionId?: undefined; projectId?: undefined }
+  | { sectionId: string; taskId?: undefined; projectId?: undefined }
+  | { projectId: string; taskId?: undefined; sectionId?: undefined };
+
+/** File of a comment, with the comment and the task or project it belongs to. */
+export interface CommentAttachment {
+  /** Pass it to `helpers.downloadAttachment` to get the contents of the file. */
+  attachment: FileAttachment & { fileUrl: string };
+  commentId: string;
+  /** `null` when the comment is on the project itself. */
+  taskId: string | null;
+  /** `null` when the comment is on a task. */
+  projectId: string | null;
+  /** When the comment was posted, in ISO 8601 format, or `null` if unknown. */
+  postedAt: string | null;
+}
+
+/** A standard `Blob`. In projects without the types of the DOM or Node.js, only its basic fields. */
+export type DownloadedFile = typeof globalThis extends { Blob: { prototype: infer T } } ? T : BlobLike;

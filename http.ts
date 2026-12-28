@@ -2,6 +2,12 @@ import { TodoistArgs, TodoistError } from './types';
 
 export const todoistApiUrl = 'https://api.todoist.com/api/v1/';
 
+/** Where Todoist keeps uploaded files. They need the API token. */
+const FILES_ORIGIN = 'https://files.todoist.com';
+/** Where Todoist sends whoever asks for a file without a valid token: to the login page. */
+const LOGIN_ORIGIN = 'https://app.todoist.com';
+const MAX_REDIRECTS = 5;
+
 export const resources = {
   tasks: 'tasks',
   projects: 'projects',
@@ -109,6 +115,53 @@ export class HttpClient {
       errorCode: errorBody?.error_code,
       cause: this.redactDeep(errorBody),
     });
+  }
+
+  /**
+   * Downloads a file from Todoist or from any other server. Redirects are followed by hand, to decide in each one
+   * whether to send the API token: only Todoist files get it. Todoist redirects to another host to serve the file.
+   */
+  async downloadFile(fileUrl: string): Promise<Blob> {
+    const fail = (reason: string, details?: { status?: number; retryAfter?: number }) =>
+      new TodoistError(this.redact(`Could not download the file: ${reason}`), details);
+    const parse = (value: string, base?: URL): URL => {
+      let url: URL | undefined;
+      try {
+        url = new URL(value, base);
+      } catch {
+        // Handled below, like any other URL that cannot be downloaded.
+      }
+      if (url?.protocol !== 'https:' && url?.protocol !== 'http:') throw fail('its URL is not valid');
+      return url;
+    };
+
+    let url = parse(fileUrl);
+    for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+      let response: Response;
+      try {
+        response = await fetch(url.href, {
+          headers: url.origin === FILES_ORIGIN ? { Authorization: `Bearer ${this.apiKey}` } : {},
+          redirect: 'manual',
+        });
+        if (response.ok) return await response.blob();
+        // The body is not needed. Without this, the connection stays open.
+        await response.body?.cancel();
+      } catch (error) {
+        throw fail(`network error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+
+      const { status, headers } = response;
+      const location = status >= 300 && status < 400 ? headers.get('Location') : null;
+      if (!location) {
+        throw fail(`HTTP ${status}`, { status, retryAfter: parseRetryAfter(headers.get('Retry-After')) });
+      }
+      const next = parse(location, url);
+      if (url.origin === FILES_ORIGIN && next.origin === LOGIN_ORIGIN) {
+        throw fail('Todoist asked to log in. Check the API token');
+      }
+      url = next;
+    }
+    throw fail('too many redirects');
   }
 
   async callTodoistApi<T = any>({ resource, method, body, query }: TodoistCallArgs): Promise<T> {

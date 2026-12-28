@@ -463,6 +463,21 @@ sections[0]?.tasks; // tasks of each section, also as a tree
 
 It has the active tasks and sections. `includeComments` reads the comments of the whole account, because Todoist only lists them one task at a time: it makes one of the 100 full syncs that Todoist allows every 15 minutes.
 
+```typescript
+import { writeFile } from 'node:fs/promises';
+
+// Download every file of a project. Also with { sectionId } or { taskId }
+const attachments = await todoist.helpers.getAttachments({ projectId: 'project-id' });
+for (const { attachment, commentId } of attachments) {
+  const file = await todoist.helpers.downloadAttachment(attachment); // Blob
+  await writeFile(`${commentId}.download`, Buffer.from(await file.arrayBuffer()));
+}
+```
+
+With a project or a section, `getAttachments` covers the active tasks, and reads the comments of the whole account like `includeComments` does. `attachment.fileName` has the original name: whoever attached the file chose it, so check it before you use it in a path.
+
+`downloadAttachment` does not work in browsers with files uploaded to Todoist, because their server does not allow it. An attachment can also be a URL of another server: the API token is only sent to Todoist.
+
 ### Activity log
 
 What happened to projects, sections, tasks and comments. The user's Todoist plan decides whether the log is available and how many days of history it keeps. The log can be very long, so set a date range or a `limit`.
@@ -754,6 +769,8 @@ new Todoist({ apiKey: string });
 - `attachFile(request: AttachFileRequest): Promise<Comment>`
 - `createTaskTree(request: CreateTaskTreeRequest): Promise<CreateTaskTreeResult>`
 - `exportProject(request: { projectId, includeComments? }): Promise<ExportedProject>`
+- `getAttachments(request: { taskId } | { sectionId } | { projectId }): Promise<CommentAttachment[]>`
+- `downloadAttachment(attachment: { fileUrl }): Promise<Blob>`
 
 ## TypeScript Support
 
