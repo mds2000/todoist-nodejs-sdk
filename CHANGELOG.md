@@ -1,5 +1,19 @@
 # todoist-nodejs-sdk
 
+## 0.5.0
+
+### Minor Changes
+
+- 76f2e85: Add the `helpers` namespace, for common jobs that need several requests. The first one is `helpers.attachFile`, which uploads a file and adds it to a task or a project as a comment.
+- 5655c81: Add `helpers.getAttachments`, which lists the files attached to the comments of a task, a section or a project, and `helpers.downloadAttachment`, which returns the contents of one of them.
+- 2ddab86: Add `helpers.createTaskTree`, which creates tasks with nested subtasks from one object.
+- 11b9c8f: Add `helpers.exportProject`, which returns a project as one object: its sections, its tasks as a tree and, optionally, its comments.
+
+### Patch Changes
+
+- 76f2e85: Document that `uploads.deleteUpload` also makes the file unavailable in the comments that have it attached.
+- 2ddab86: `tempIdMapping` in the result of `sync.write` no longer includes commands that failed. Todoist sends an ID for them too, but nothing was created.
+
 ## 0.4.0
 
 ### Minor Changes
