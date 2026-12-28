@@ -35,8 +35,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way)
 - `getProjectColaboratorsPage({ projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
-- `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
-- `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
+- `createProject({ name, description?, parentId?, workspaceId?, color?, isFavorite?, viewStyle? }): Promise<Project>` (a personal project unless `workspaceId` is given)
+- `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed?, folderId? }): Promise<Project>` (`folderId` moves a workspace project into a folder; `null` takes it out)
 - `archiveProject(projectId): Promise<Project>` (a personal project is archived only for the caller; a workspace project, for every workspace user)
 - `unarchiveProject(projectId): Promise<Project>`
 - `deleteProject(projectId): Promise<void>` (also deletes its sections and tasks)
