@@ -278,7 +278,7 @@ export const createProjectsResource = (http: HttpClient) => {
     },
     /**
      * Makes an archived project active again and returns it. A personal project is restored only for you; a workspace
-     * project, for all its applicable workspace users.
+     * project, for all its applicable workspace users. A sub-project comes back without its parent (`parentId: null`).
      *
      * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project does not exist.
      */
