@@ -1,5 +1,5 @@
 import type { Project, Section } from '../index';
-import { createProject, eventually, expectComplete, expectStatus, ids, tag, todoist } from './helpers';
+import { createProject, eventually, expectComplete, expectDeleted, ids, tag, todoist } from './helpers';
 
 const { sections } = todoist;
 
@@ -60,7 +60,9 @@ describe('sections', () => {
 
     await sections.deleteSection(one.id);
 
-    await expectStatus(sections.getSectionById(one.id), 404);
-    await expectStatus(todoist.tasks.getTaskById(task.id), 404);
+    expect(ids(await sections.getSections({ projectId: project.id }))).not.toContain(one.id);
+    // Todoist still returns it by its ID.
+    expect((await sections.getSectionById(one.id)).isDeleted).toBe(true);
+    await expectDeleted(() => todoist.tasks.getTaskById(task.id));
   });
 });

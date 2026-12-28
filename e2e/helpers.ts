@@ -69,6 +69,22 @@ export const expectComplete = (value: object): void => {
 export const expectStatus = (promise: Promise<unknown>, status: number, errorTag?: string) =>
   expect(promise).rejects.toMatchObject({ name: 'TodoistError', status, ...(errorTag ? { errorTag } : {}) });
 
+/** Todoist answers 404 for some deleted objects, and returns others with `isDeleted: true`. */
+export const expectDeleted = async (read: () => Promise<{ isDeleted: boolean }>): Promise<void> => {
+  const isDeleted = await eventually(
+    () =>
+      read().then(
+        (item) => item.isDeleted,
+        (error: TodoistError) => {
+          if (error.status !== 404) throw error;
+          return true;
+        },
+      ),
+    (deleted) => deleted,
+  );
+  expect(isDeleted).toBe(true);
+};
+
 export const ids = (items: { id: string | null }[]) => items.map(({ id }) => id);
 
 const DAY = 24 * 60 * 60 * 1000;

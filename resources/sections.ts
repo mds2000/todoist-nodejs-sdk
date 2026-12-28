@@ -163,7 +163,7 @@ export const createSectionsResource = (http: HttpClient) => {
       return mapSection(response);
     },
     /**
-     * Returns one section.
+     * Returns one section. A deleted section is still returned, with `isDeleted: true`.
      *
      * @throws {TodoistError} When `sectionId` is missing. With `status` 404 when the section does not exist.
      */

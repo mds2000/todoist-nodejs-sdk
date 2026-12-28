@@ -1,5 +1,5 @@
 import type { Comment, CommentParent } from '../index';
-import { createProject, expectComplete, expectStatus, ids, tag, todoist } from './helpers';
+import { createProject, expectComplete, ids, tag, todoist } from './helpers';
 
 const { comments } = todoist;
 
@@ -54,6 +54,7 @@ describe('comments', () => {
   it('deleteComment', async () => {
     await comments.deleteComment(one.id);
     expect(ids(await comments.getComments({ taskId }))).toEqual([two.id]);
-    await expectStatus(comments.getCommentById(one.id), 404);
+    // Todoist still returns it by its ID.
+    expect((await comments.getCommentById(one.id)).isDeleted).toBe(true);
   });
 });

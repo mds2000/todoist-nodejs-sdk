@@ -2,6 +2,7 @@ import type { Project } from '../index';
 import {
   createProject,
   expectComplete,
+  expectDeleted,
   expectStatus,
   eventually,
   ids,
@@ -87,6 +88,8 @@ describe('projects', () => {
 
     expect(await projects.unarchiveProject(child.id)).toMatchObject({ id: child.id, isArchived: false });
     expect(ids(await projects.getProjects())).toContain(child.id);
+    // Todoist does not put it back under its parent.
+    expect((await projects.getProjectById(child.id)).parentId).toBeNull();
   });
 
   it('getProjectColaborators and getProjectColaboratorsPage', async () => {
@@ -111,23 +114,19 @@ describe('projects', () => {
   });
 
   it('deleteProject also deletes its sub-projects, sections and tasks', async () => {
-    const section = await todoist.sections.createSection({ name: 's', projectId: child.id });
-    const task = await todoist.tasks.createTask({ content: tag, projectId: child.id });
+    // Makes room for another sub-project: `child` has no parent since it was unarchived.
+    await projects.deleteProject(child.id);
+    const nested = await createProject('nested', { parentId: main.id });
+    const section = await todoist.sections.createSection({ name: 's', projectId: nested.id });
+    const task = await todoist.tasks.createTask({ content: tag, projectId: nested.id });
 
     await projects.deleteProject(main.id);
 
-    const isGone = (read: () => Promise<unknown>) =>
-      eventually(
-        () =>
-          read().then(
-            () => undefined,
-            (error) => error.status,
-          ),
-        (status) => status === 404,
-      );
-    expect(await isGone(() => projects.getProjectById(child.id))).toBe(404);
-    expect(await isGone(() => todoist.sections.getSectionById(section.id))).toBe(404);
-    expect(await isGone(() => todoist.tasks.getTaskById(task.id))).toBe(404);
+    await expectDeleted(() => projects.getProjectById(nested.id));
+    await expectDeleted(() => todoist.sections.getSectionById(section.id));
+    await expectDeleted(() => todoist.tasks.getTaskById(task.id));
+    const active = ids(await projects.getProjects());
+    for (const { id } of [main, child, nested]) expect(active).not.toContain(id);
   });
 
   describe('in a workspace', () => {
