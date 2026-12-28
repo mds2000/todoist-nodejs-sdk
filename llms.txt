@@ -144,6 +144,24 @@ The activity log. The user plan decides whether it is available and how many day
 - Dates are ISO 8601; `dateTo` is exclusive.
 - `extraData` has the details of the event in camelCase, such as `content` and `lastContent`; its fields depend on the event.
 
+## workspaces
+
+- `getWorkspaces(): Promise<WorkspaceSummary[]>` (the teams that the user is a member of; no pages)
+- `getWorkspaceById(workspaceId): Promise<Workspace>`
+- `WorkspaceSummary` has `name`, `plan`, `createdAt` and sharing settings. `Workspace` adds `role` (`ADMIN`, `MEMBER`, `GUEST` or `null`), member and project counts, `pendingInvitations` and logos. The invite code is left out on purpose.
+
+## folders
+
+Folders group the projects of a workspace. The `folderId` of a project is the ID of its folder.
+
+- `getFolders({ workspaceId, limit? }): Promise<Folder[]>`
+- `getFoldersPage({ workspaceId, cursor?, limit? }): Promise<Paginated<Folder>>`
+- `getFolderById(folderId): Promise<Folder>`
+- `createFolder({ name, workspaceId }): Promise<Folder>`
+- `updateFolder({ folderId, name }): Promise<Folder>`
+- The position of a folder (`defaultOrderKey`) is read only: the API ignores it in requests.
+- `deleteFolder(folderId): Promise<void>` (its projects are kept, outside the folder)
+
 ## sync
 
 Many reads or changes in one request, through `/sync`.

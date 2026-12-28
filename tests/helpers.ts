@@ -222,6 +222,46 @@ export const rawFilter = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+export const rawWorkspace = (overrides: Record<string, unknown> = {}) => ({
+  id: '123456',
+  name: 'Todoist',
+  description: 'Team workspace',
+  creator_id: '1234567',
+  created_at: '2025-01-15T10:30:00Z',
+  is_deleted: false,
+  is_collapsed: false,
+  role: 'ADMIN',
+  plan: 'STARTER',
+  pending_invitations: ['foo@example.com'],
+  is_link_sharing_enabled: true,
+  is_guest_allowed: true,
+  is_trial_pending: false,
+  invite_code: 'abc123',
+  current_member_count: 5,
+  current_active_projects: 10,
+  domain_name: 'example.com',
+  domain_discovery: false,
+  restrict_email_domains: false,
+  admin_sorting_applied: false,
+  user_sorting_applied: false,
+  project_sort_preference: 'MANUAL',
+  properties: { country: 'ES' },
+  logo_small: 'https://example.com/logo_small.jpg',
+  logo_medium: 'https://example.com/logo_medium.jpg',
+  logo_big: 'https://example.com/logo_big.jpg',
+  logo_s640: 'https://example.com/logo_s640.jpg',
+  ...overrides,
+});
+
+export const rawFolder = (overrides: Record<string, unknown> = {}) => ({
+  id: '1234',
+  name: 'Design',
+  workspace_id: '123456',
+  default_order_key: 'a1V',
+  is_deleted: false,
+  ...overrides,
+});
+
 export const rawComment = (overrides: Record<string, unknown> = {}) => ({
   id: '6XGgmFQrx44wfGHr',
   posted_uid: '1234567',
