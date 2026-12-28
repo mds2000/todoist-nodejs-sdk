@@ -134,7 +134,9 @@ export const createFoldersResource = (http: HttpClient) => {
     /**
      * Deletes a folder. Its projects are kept: they move out of the folder.
      *
-     * @throws {TodoistError} When `folderId` is missing. With `status` 404 when the folder does not exist.
+     * Deleting a folder again does not fail.
+     *
+     * @throws {TodoistError} When `folderId` is missing.
      */
     deleteFolder: async (folderId: string): Promise<void> => {
       if (!folderId) {

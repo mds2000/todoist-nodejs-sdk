@@ -2,12 +2,16 @@ import type { RawWorkspace } from '../raw';
 import type { Workspace } from '../types';
 import { nullable } from './common';
 
-/** Leaves out `invite_code` on purpose: anyone who has it can join the workspace. */
+/**
+ * The list endpoint sends the IDs as numbers, although the spec says text.
+ *
+ * Leaves out `invite_code` on purpose: anyone who has it can join the workspace.
+ */
 export const mapWorkspace = (w: RawWorkspace): Workspace => ({
-  id: w.id,
+  id: String(w.id),
   name: w.name,
   description: w.description ?? '',
-  creatorId: w.creator_id,
+  creatorId: String(w.creator_id),
   createdAt: nullable(w.created_at),
   role: nullable(w.role),
   plan: w.plan,

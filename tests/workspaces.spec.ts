@@ -46,6 +46,11 @@ describe('Todoist Workspaces', () => {
     expect(mockFetch.mock.calls[0][1].method).toBe('GET');
   });
 
+  it('getWorkspaces returns the IDs as text, although the API sends numbers', async () => {
+    mockFetch.mockResolvedValue(okResponse([{ ...rawWorkspace(), id: 123456, creator_id: 1234567 }]));
+    await expect(todoist.workspaces.getWorkspaces()).resolves.toEqual([expectedWorkspace]);
+  });
+
   it('getWorkspaces returns an empty array without workspaces', async () => {
     mockFetch.mockResolvedValue(okResponse([]));
     await expect(todoist.workspaces.getWorkspaces()).resolves.toEqual([]);
