@@ -3,6 +3,7 @@ import { createActivitiesResource } from './resources/activities';
 import { createCommentsResource } from './resources/comments';
 import { createFiltersResource } from './resources/filters';
 import { createFoldersResource } from './resources/folders';
+import { createHelpersResource } from './resources/helpers';
 import { createLabelsResource } from './resources/labels';
 import { createProjectsResource } from './resources/projects';
 import { createRemindersResource } from './resources/reminders';
@@ -37,6 +38,8 @@ export class Todoist {
   public readonly workspaces: ReturnType<typeof createWorkspacesResource>;
   public readonly folders: ReturnType<typeof createFoldersResource>;
   public readonly sync: ReturnType<typeof createSyncResource>;
+  /** Common jobs that need several requests. The methods of the other groups make one, or one per page. */
+  public readonly helpers: ReturnType<typeof createHelpersResource>;
 
   constructor(args: TodoistArgs) {
     const http = new HttpClient(args);
@@ -53,5 +56,6 @@ export class Todoist {
     this.workspaces = createWorkspacesResource(http);
     this.folders = createFoldersResource(http);
     this.sync = createSyncResource(http);
+    this.helpers = createHelpersResource(this);
   }
 }

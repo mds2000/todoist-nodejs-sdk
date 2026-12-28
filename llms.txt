@@ -177,6 +177,12 @@ Many reads or changes in one request, through `/sync`.
 - A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied.
 - To retry after a timeout or 5xx, set `uuid` in each command and send the same ones: Todoist skips those that succeeded.
 
+## helpers
+
+Common jobs that need several requests.
+
+- `attachFile({ taskId | projectId, file, fileName, fileType?, content?, uidsToNotify? }): Promise<Comment>` (uploads a file and adds it as a comment; exactly one of `taskId` and `projectId`; `content` is `fileName` by default. 2 requests. If Todoist rejects the comment, the file is deleted; after a network error or a 5xx it is kept, because the comment may exist)
+
 ## Errors
 
 Every failure throws `TodoistError` (except a failed command in `sync.write`), with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. `message` includes the argument that Todoist rejected and why, when the API says so; use `status` and `errorTag` in code, not the text. The SDK does not retry. The API token is redacted.
