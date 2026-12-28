@@ -1,5 +1,15 @@
-import { Todoist, TodoistError, type AttachFileRequest } from '../index';
-import { API, calledUrl, errorResponse, okResponse, rawComment, rawSection, rawUpload } from './helpers';
+import { Todoist, TodoistError, type AttachFileRequest, type ExportedTask } from '../index';
+import {
+  API,
+  calledUrl,
+  errorResponse,
+  okResponse,
+  rawComment,
+  rawProject,
+  rawSection,
+  rawTask,
+  rawUpload,
+} from './helpers';
 
 const FILE_URL = 'https://files.todoist.com/abc123/by/1234567/as/file.pdf';
 
@@ -311,6 +321,129 @@ describe('Todoist Helpers', () => {
       ['an empty ID', { projectId: '', tasks: [{ content: 'a' }] }, 'projectId must not be empty in createTaskTree'],
     ])('rejects %s before any request', async (_name, request, message) => {
       await expect(todoist.helpers.createTaskTree(request as any)).rejects.toThrow(new TodoistError(message));
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('exportProject', () => {
+    const task = (id: string, overrides = {}) =>
+      rawTask({ id, content: id, project_id: 'p1', section_id: null, parent_id: null, ...overrides });
+    const note = (id: string, overrides = {}) =>
+      rawComment({ id, content: id, item_id: null, project_id: null, posted_at: '2025-01-15T10:30:00Z', ...overrides });
+
+    /** Answers each endpoint. `syncs` are the answers of `/sync`, in order. */
+    const respond = (tasks: object[], syncs: object[] = []) => {
+      const pending = [...syncs];
+      mockFetch.mockImplementation(async (url: string) => {
+        const { pathname } = new URL(url);
+        if (pathname.endsWith('/projects/p1')) return okResponse(rawProject({ id: 'p1' }));
+        if (pathname.endsWith('/sections')) {
+          return okResponse({
+            results: ['s1', 's2'].map((id) => rawSection({ id, project_id: 'p1' })),
+            next_cursor: null,
+          });
+        }
+        if (pathname.endsWith('/tasks')) return okResponse({ results: tasks, next_cursor: null });
+        return okResponse(pending.shift());
+      });
+    };
+
+    it('returns the sections, and the tasks as a tree, in order', async () => {
+      respond([
+        task('b', { section_id: 's1' }),
+        // A subtask can come before its parent.
+        task('a11', { parent_id: 'a1' }),
+        task('a'),
+        task('a2', { parent_id: 'a' }),
+        task('a1', { parent_id: 'a' }),
+        task('b1', { section_id: 's1', parent_id: 'b' }),
+        task('c'),
+      ]);
+
+      const result = await todoist.helpers.exportProject({ projectId: 'p1' });
+
+      const shape = (list: ExportedTask[]): unknown[] => list.map(({ id, subtasks }) => [id, shape(subtasks)]);
+      expect(shape(result.tasks)).toEqual([
+        [
+          'a',
+          [
+            ['a2', []],
+            ['a1', [['a11', []]]],
+          ],
+        ],
+        ['c', []],
+      ]);
+      expect(result.sections.map(({ id, tasks }) => [id, shape(tasks)])).toEqual([
+        ['s1', [['b', [['b1', []]]]]],
+        ['s2', []],
+      ]);
+      expect(result.project.id).toBe('p1');
+      expect(result).not.toHaveProperty('comments');
+      expect(result.tasks[0]).not.toHaveProperty('comments');
+      expect(requests().sort()).toEqual(['GET /api/v1/projects/p1', 'GET /api/v1/sections', 'GET /api/v1/tasks']);
+      for (const call of [1, 2]) expect(calledUrl(mockFetch, call).searchParams.get('project_id')).toBe('p1');
+    });
+
+    it('keeps a task whose parent or section is missing', async () => {
+      respond([task('x', { parent_id: 'gone', section_id: 's2' }), task('y', { section_id: 'gone' })]);
+
+      const { sections, tasks } = await todoist.helpers.exportProject({ projectId: 'p1' });
+
+      expect(sections[1]?.tasks.map(({ id }) => id)).toEqual(['x']);
+      expect(tasks.map(({ id }) => id)).toEqual(['y']);
+    });
+
+    it('adds the comments, with the latest changes and without those of other projects', async () => {
+      respond(
+        [task('a'), task('b')],
+        [
+          {
+            sync_token: 'token-1',
+            full_sync: true,
+            notes: [
+              note('new', { item_id: 'a', posted_at: '2025-02-01T00:00:00Z' }),
+              note('old', { item_id: 'a', posted_at: '2025-01-01T00:00:00Z' }),
+              note('deleted', { item_id: 'a' }),
+              note('other', { item_id: 'z' }),
+            ],
+            project_notes: [note('mine', { project_id: 'p1' }), note('not mine', { project_id: 'p2' })],
+          },
+          {
+            sync_token: 'token-2',
+            full_sync: false,
+            notes: [
+              note('old', { item_id: 'a', posted_at: '2025-01-01T00:00:00Z', content: 'edited' }),
+              note('deleted', { item_id: 'a', is_deleted: true }),
+            ],
+          },
+        ],
+      );
+
+      const result = await todoist.helpers.exportProject({ projectId: 'p1', includeComments: true });
+
+      expect(result.tasks[0]?.comments?.map(({ content }) => content)).toEqual(['edited', 'new']);
+      expect(result.tasks[1]?.comments).toEqual([]);
+      expect(result.comments?.map(({ id }) => id)).toEqual(['mine']);
+      const syncs = mockFetch.mock.calls.slice(3).map(([, { body }]) => Object.fromEntries(body));
+      expect(syncs).toEqual([
+        { sync_token: '*', resource_types: '["notes"]' },
+        { sync_token: 'token-1', resource_types: '["notes"]' },
+      ]);
+    });
+
+    it('throws when a request fails, without reading the comments', async () => {
+      mockFetch.mockResolvedValue(errorResponse(404, { error: 'Project not found' }));
+
+      await expect(todoist.helpers.exportProject({ projectId: 'p1', includeComments: true })).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(requests()).not.toContain('POST /api/v1/sync');
+    });
+
+    it.each([undefined, {}, { projectId: '' }])('requires a projectId: %j', async (request) => {
+      await expect(todoist.helpers.exportProject(request as any)).rejects.toThrow(
+        new TodoistError('projectId is required to exportProject'),
+      );
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });

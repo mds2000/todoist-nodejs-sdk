@@ -1,6 +1,9 @@
 import type { CommentParent, CreateCommentRequest } from './comments';
 import type { TodoistError } from './common';
-import type { CreateTaskRequest } from './tasks';
+import type { Project } from './projects';
+import type { Section } from './sections';
+import type { SyncComment } from './sync';
+import type { CreateTaskRequest, Task } from './tasks';
 import type { UploadFileRequest } from './uploads';
 
 /** Needs exactly one of `taskId` and `projectId`. */
@@ -44,4 +47,30 @@ export interface CreateTaskTreeResult {
   ok: boolean;
   /** The same tree as in the request, in the same order. */
   tasks: CreatedTaskNode[];
+}
+
+export interface ExportProjectRequest {
+  projectId: string;
+  /** `false` by default. Reads the comments of the whole account: see `helpers.exportProject`. */
+  includeComments?: boolean;
+}
+
+export interface ExportedTask extends Task {
+  subtasks: ExportedTask[];
+  /** Oldest first. Only with `includeComments`. */
+  comments?: SyncComment[];
+}
+
+export interface ExportedSection extends Section {
+  /** Tasks at the top level of the section. The others are in `subtasks`. */
+  tasks: ExportedTask[];
+}
+
+export interface ExportedProject {
+  project: Project;
+  sections: ExportedSection[];
+  /** Tasks without a section, at the top level. The others are in `subtasks`. */
+  tasks: ExportedTask[];
+  /** Comments of the project itself, oldest first. Only with `includeComments`. */
+  comments?: SyncComment[];
 }

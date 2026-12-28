@@ -1,3 +1,4 @@
+import { buildProjectExport, groupComments } from '../project-export';
 import { flattenTaskTree, TASKS_PER_REQUEST, toItemAddArgs, validateTaskTree, type TaskEntry } from '../task-tree';
 import {
   TodoistError,
@@ -5,22 +6,40 @@ import {
   type Comment,
   type CreateTaskTreeRequest,
   type CreateTaskTreeResult,
+  type ExportedProject,
+  type ExportProjectRequest,
+  type SyncComment,
 } from '../types';
 import { validateCommentParent, validateFilters } from '../validation';
 import type { createCommentsResource } from './comments';
+import type { createProjectsResource } from './projects';
 import type { createSectionsResource } from './sections';
 import type { createSyncResource } from './sync';
+import type { createTasksResource } from './tasks';
 import type { createUploadsResource } from './uploads';
 
 interface HelperResources {
   comments: ReturnType<typeof createCommentsResource>;
+  projects: ReturnType<typeof createProjectsResource>;
   sections: ReturnType<typeof createSectionsResource>;
   sync: ReturnType<typeof createSyncResource>;
+  tasks: ReturnType<typeof createTasksResource>;
   uploads: ReturnType<typeof createUploadsResource>;
 }
 
+/**
+ * Returns every comment of the active tasks and projects of the account. The REST API only lists those of one task or
+ * project at a time. A full sync can be out of date in big accounts, so an incremental one follows.
+ */
+const readComments = async (sync: HelperResources['sync']): Promise<SyncComment[]> => {
+  const full = await sync.read({ resourceTypes: ['comments'] });
+  const changes = await sync.read({ resourceTypes: ['comments'], syncToken: full.syncToken });
+  const comments = new Map([...full.comments, ...changes.comments].map((comment) => [comment.id, comment]));
+  return [...comments.values()].filter(({ isDeleted }) => !isDeleted);
+};
+
 /** Methods that make several requests. They only use the public methods of the other resources. */
-export const createHelpersResource = ({ comments, sections, sync, uploads }: HelperResources) => ({
+export const createHelpersResource = ({ comments, projects, sections, sync, tasks, uploads }: HelperResources) => ({
   /**
    * Uploads a file, adds it to a task or a project as a new comment, and returns the comment. Needs exactly one of
    * `taskId` and `projectId`. Makes 2 requests.
@@ -150,5 +169,38 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
       ok: entries.every(({ result }) => !result.error),
       tasks: entries.filter(({ parent }) => !parent).map(({ result }) => result),
     };
+  },
+  /**
+   * Returns a project as one object: its sections, and its tasks as a tree. Completed tasks and archived sections are
+   * not included. Makes 3 requests, and 1 more for every extra 200 sections or tasks.
+   *
+   * `includeComments` adds the comments of the project and of its tasks, with 2 more requests to `/sync`. They read the
+   * comments of **the whole account**, because the REST API needs one request per task. Todoist allows 100 full syncs
+   * per user every 15 minutes, and this makes one.
+   *
+   * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project does not exist. If any
+   * request fails, nothing is returned.
+   *
+   * @example
+   * const { project, sections, tasks } = await todoist.helpers.exportProject({
+   *   projectId: 'project-id',
+   *   includeComments: true,
+   * });
+   * await writeFile('project.json', JSON.stringify({ project, sections, tasks })); // from 'node:fs/promises'
+   */
+  exportProject: async (request: ExportProjectRequest): Promise<ExportedProject> => {
+    const projectId = request?.projectId;
+    if (!projectId) {
+      throw new TodoistError('projectId is required to exportProject');
+    }
+
+    const [project, projectSections, projectTasks] = await Promise.all([
+      projects.getProjectById(projectId),
+      sections.getSections({ projectId }),
+      tasks.getTasks({ projectId }),
+    ]);
+    // After the others, so that a project that does not exist does not use up a full sync.
+    const projectComments = request.includeComments ? groupComments(await readComments(sync)) : undefined;
+    return buildProjectExport(project, projectSections, projectTasks, projectComments);
   },
 });
