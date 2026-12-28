@@ -62,13 +62,13 @@ export interface SyncReadResult {
 
 /** Due date in a command. Set `date` or `string`. */
 export interface SyncDue {
-  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM:SS` with a time. A final `Z` (UTC) needs `timezone`. */
+  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM:SS` with a time. With a final `Z`, it is in UTC. */
   date?: string;
   /** Date in natural language, e.g. `every monday at 9am`. */
   string?: string;
   /** Language of `string`, e.g. `en`. */
   lang?: string;
-  /** Timezone name, such as `Europe/Madrid`, for a time in a fixed timezone. */
+  /** Timezone name, such as `Europe/Madrid`, for a time in a fixed timezone. By default, for UTC times, the user's. */
   timezone?: string | null;
   isRecurring?: boolean;
 }
@@ -269,6 +269,6 @@ export interface SyncWriteResult {
   ok: boolean;
   /** One entry per command, in the order they were sent. */
   results: SyncCommandResult[];
-  /** Real IDs of the created objects, by `tempId`. Those created without a `tempId` are not included. */
+  /** Real IDs of the created objects, by `tempId`. Those created without a `tempId`, and commands that failed, are not included. */
   tempIdMapping: Record<string, string>;
 }

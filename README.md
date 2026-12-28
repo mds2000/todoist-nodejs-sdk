@@ -432,6 +432,25 @@ const comment = await todoist.helpers.attachFile({
 
 If Todoist rejects the comment, the uploaded file is deleted.
 
+```typescript
+// Create tasks with nested subtasks, in order. Each level takes one request for every 50 tasks
+const { ok, tasks } = await todoist.helpers.createTaskTree({
+  projectId: 'project-id',
+  tasks: [
+    {
+      content: 'Trip',
+      subtasks: [
+        { content: 'Book flights', priority: 4 },
+        { content: 'Pack', dueString: 'friday', subtasks: [{ content: 'Buy a suitcase' }] },
+      ],
+    },
+  ],
+});
+console.log(tasks[0]?.id, tasks[0]?.subtasks[0]?.id);
+```
+
+A task that fails does not throw. When `ok` is `false`, look for the `error` of each task: its subtasks are not created, and the other tasks are.
+
 ### Activity log
 
 What happened to projects, sections, tasks and comments. The user's Todoist plan decides whether the log is available and how many days of history it keeps. The log can be very long, so set a date range or a `limit`.
@@ -721,6 +740,7 @@ new Todoist({ apiKey: string });
 ##### Helpers
 
 - `attachFile(request: AttachFileRequest): Promise<Comment>`
+- `createTaskTree(request: CreateTaskTreeRequest): Promise<CreateTaskTreeResult>`
 
 ## TypeScript Support
 
