@@ -6,20 +6,13 @@ import type { BodyKeys, JsonResponse, RawComment, RawPage } from '../raw';
 import {
   TodoistError,
   type Comment,
-  type CommentParent,
   type CreateCommentRequest,
   type GetCommentsPageRequest,
   type GetCommentsRequest,
   type Paginated,
   type UpdateCommentRequest,
 } from '../types';
-
-const validateParent = (request: CommentParent | undefined, method: string): void => {
-  const given = [request?.taskId, request?.projectId].filter((id) => id !== undefined && id !== null);
-  if (given.length !== 1 || !given[0]) {
-    throw new TodoistError(`exactly one of taskId or projectId is required to ${method}`);
-  }
-};
+import { validateCommentParent } from '../validation';
 
 export const createCommentsResource = (http: HttpClient) => {
   const comments = {
@@ -34,7 +27,7 @@ export const createCommentsResource = (http: HttpClient) => {
      * const comments = await todoist.comments.getComments({ taskId: 'task-id' });
      */
     getComments: async (request: GetCommentsRequest): Promise<Comment[]> => {
-      validateParent(request, 'getComments');
+      validateCommentParent(request, 'getComments');
       const { limit: maxResults, ...parent } = request;
       return collectAllPages((cursor, limit) => comments.getCommentsPage({ ...parent, cursor, limit }), maxResults);
     },
@@ -50,7 +43,7 @@ export const createCommentsResource = (http: HttpClient) => {
      * const { results, nextCursor } = await todoist.comments.getCommentsPage({ projectId: 'project-id', limit: 20 });
      */
     getCommentsPage: async (request: GetCommentsPageRequest): Promise<Paginated<Comment>> => {
-      validateParent(request, 'getCommentsPage');
+      validateCommentParent(request, 'getCommentsPage');
 
       const response = await http.callTodoistApi<RawPage<RawComment>>({
         resource: resources.comments,
@@ -97,7 +90,7 @@ export const createCommentsResource = (http: HttpClient) => {
      * });
      */
     createComment: async (request: CreateCommentRequest): Promise<Comment> => {
-      validateParent(request, 'createComment');
+      validateCommentParent(request, 'createComment');
       if (!request.content) {
         throw new TodoistError('content is required to createComment');
       }

@@ -409,9 +409,74 @@ await todoist.comments.createComment({
   attachment: upload,
 });
 
-// Delete an uploaded file
+// Delete an uploaded file. The comments that have it attached can no longer open it
 await todoist.uploads.deleteUpload(upload.fileUrl);
 ```
+
+### Helpers
+
+Common jobs that need several requests. The methods of the other groups make one request, or one per page.
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+// Upload a file and add it to a task (or a project) as a comment
+const comment = await todoist.helpers.attachFile({
+  taskId: 'task-id',
+  file: await readFile('agenda.pdf'),
+  fileName: 'agenda.pdf',
+  fileType: 'application/pdf',
+  content: 'The agenda', // optional: the file name by default
+});
+```
+
+If Todoist rejects the comment, the uploaded file is deleted.
+
+```typescript
+// Create tasks with nested subtasks, in order. Each level takes one request for every 50 tasks
+const { ok, tasks } = await todoist.helpers.createTaskTree({
+  projectId: 'project-id',
+  tasks: [
+    {
+      content: 'Trip',
+      subtasks: [
+        { content: 'Book flights', priority: 4 },
+        { content: 'Pack', dueString: 'friday', subtasks: [{ content: 'Buy a suitcase' }] },
+      ],
+    },
+  ],
+});
+console.log(tasks[0]?.id, tasks[0]?.subtasks[0]?.id);
+```
+
+A task that fails does not throw. When `ok` is `false`, look for the `error` of each task: its subtasks are not created, and the other tasks are.
+
+```typescript
+// Get a whole project as one object
+const { project, sections, tasks } = await todoist.helpers.exportProject({
+  projectId: 'project-id',
+  includeComments: true, // optional
+});
+tasks[0]?.subtasks; // tasks without a section, as a tree
+sections[0]?.tasks; // tasks of each section, also as a tree
+```
+
+It has the active tasks and sections. `includeComments` reads the comments of the whole account, because Todoist only lists them one task at a time: it makes one of the 100 full syncs that Todoist allows every 15 minutes.
+
+```typescript
+import { writeFile } from 'node:fs/promises';
+
+// Download every file of a project. Also with { sectionId } or { taskId }
+const attachments = await todoist.helpers.getAttachments({ projectId: 'project-id' });
+for (const { attachment, commentId } of attachments) {
+  const file = await todoist.helpers.downloadAttachment(attachment); // Blob
+  await writeFile(`${commentId}.download`, Buffer.from(await file.arrayBuffer()));
+}
+```
+
+With a project or a section, `getAttachments` covers the active tasks, and reads the comments of the whole account like `includeComments` does. `attachment.fileName` has the original name: whoever attached the file chose it, so check it before you use it in a path.
+
+`downloadAttachment` does not work in browsers with files uploaded to Todoist, because their server does not allow it. An attachment can also be a URL of another server: the API token is only sent to Todoist.
 
 ### Activity log
 
@@ -698,6 +763,14 @@ new Todoist({ apiKey: string });
 
 - `read(request: SyncReadRequest): Promise<SyncReadResult>`
 - `write(commands: SyncCommand[]): Promise<SyncWriteResult>`
+
+##### Helpers
+
+- `attachFile(request: AttachFileRequest): Promise<Comment>`
+- `createTaskTree(request: CreateTaskTreeRequest): Promise<CreateTaskTreeResult>`
+- `exportProject(request: { projectId, includeComments? }): Promise<ExportedProject>`
+- `getAttachments(request: { taskId } | { sectionId } | { projectId }): Promise<CommentAttachment[]>`
+- `downloadAttachment(attachment: { fileUrl }): Promise<Blob>`
 
 ## TypeScript Support
 

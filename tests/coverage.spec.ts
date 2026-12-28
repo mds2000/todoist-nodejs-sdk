@@ -3,7 +3,9 @@ import { Todoist } from '../index';
 
 describe('api-coverage.json', () => {
   const todoist = new Todoist({ apiKey: 'test-api-key' });
-  const sdkMethods = Object.entries(todoist).flatMap(([namespace, methods]) =>
+  // Helpers have no endpoint of their own: they use the other methods.
+  const { helpers, ...resources } = todoist;
+  const sdkMethods = Object.entries(resources).flatMap(([namespace, methods]) =>
     Object.keys(methods).map((method) => `${namespace}.${method}`),
   );
   const documented = new Set([...Object.values(coverage.supported), ...Object.keys(coverage.outsideSpec)]);

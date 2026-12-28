@@ -201,6 +201,23 @@ describe('sync', () => {
       expect(result.tempIdMapping).toEqual({ mine: 'real' });
     });
 
+    it('leaves out the ID that Todoist sends for a command that failed', async () => {
+      mockFetch.mockImplementation(async (_url: string, { body }: { body: URLSearchParams }) => {
+        const [good, bad] = JSON.parse(body.get('commands')!);
+        return okResponse({
+          sync_status: { [good.uuid]: 'ok', [bad.uuid]: { error: 'Invalid date', http_code: 400 } },
+          temp_id_mapping: { good: 'real', bad: 'never created' },
+        });
+      });
+
+      const result = await todoist.sync.write([
+        { type: 'item_add', tempId: 'good', args: { content: 'a' } },
+        { type: 'item_add', tempId: 'bad', args: { content: 'b', due: { date: 'x' } } },
+      ]);
+
+      expect(result.tempIdMapping).toEqual({ good: 'real' });
+    });
+
     it('converts due dates and attachments, and keeps null and empty values', async () => {
       answerCommands(() => 'ok');
       await todoist.sync.write([

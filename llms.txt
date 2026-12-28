@@ -128,7 +128,7 @@ Availability depends on the user plan: a reminder it does not allow fails with `
 Availability and the maximum file size depend on the user plan.
 
 - `uploadFile({ file, fileName, fileType?, projectId? }): Promise<Upload>` (`file` is a `Blob`, a `File` or a `Uint8Array` such as a Node.js `Buffer`, not a path; `fileType` is the MIME type, by default that of the `Blob`; pass the result as the `attachment` of `createComment`)
-- `deleteUpload(fileUrl): Promise<void>` (takes the `fileUrl` returned by `uploadFile`, not the one in a comment; only files of the authenticated user; `errorTag` `FILE_NOT_FOUND` when it cannot be found)
+- `deleteUpload(fileUrl): Promise<void>` (takes the `fileUrl` returned by `uploadFile`, not the one in a comment; only files of the authenticated user; a comment that has the file attached can no longer open it; `errorTag` `FILE_NOT_FOUND` when it cannot be found)
 
 ## activities
 
@@ -174,12 +174,25 @@ Many reads or changes in one request, through `/sync`.
 - `fileAttachment` in `note_add` must be the result of `uploads.uploadFile`; external URLs are rejected (`createComment` accepts them).
 - Command types are those of the Todoist Sync guide: a task is `item`, a comment is `note`. Typed: `item_add`, `item_update`, `item_move`, `item_close`, `item_complete`, `item_uncomplete`, `item_delete`, and `_add`, `_update` and `_delete` for `project`, `section`, `label`, `note` and `filter`. Any other type is accepted. Arguments are camelCase (`projectId`, `itemId`); in commands that are not typed, nested objects are sent as they are.
 - `tempId` stands for the ID of an object in later commands of the same call. Real IDs are in `result.tempIdMapping`, only for commands with a `tempId`.
-- A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied.
+- A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied, also those that use the `tempId` of the failed one: the subtask of a task that failed is created without a parent. To avoid it, use `helpers.createTaskTree` or send the subtasks in another call.
 - To retry after a timeout or 5xx, set `uuid` in each command and send the same ones: Todoist skips those that succeeded.
+
+## helpers
+
+Common jobs that need several requests.
+
+- `attachFile({ taskId | projectId, file, fileName, fileType?, content?, uidsToNotify? }): Promise<Comment>` (uploads a file and adds it as a comment; exactly one of `taskId` and `projectId`; `content` is `fileName` by default. 2 requests. If Todoist rejects the comment, the file is deleted; after a network error or a 5xx it is kept, because the comment may exist)
+- `createTaskTree({ tasks, projectId?, sectionId?, parentId? }): Promise<CreateTaskTreeResult>` (each task has the fields of `createTask`, without IDs of a parent and `order`, and `subtasks?`, nested; the order is kept. Each level of subtasks takes 1 request for every 50 tasks)
+- `exportProject({ projectId, includeComments? }): Promise<ExportedProject>` (active sections and tasks, in 3 requests, plus 1 for every extra 200 sections or tasks. `includeComments` adds 2 `/sync` requests, one of them a full sync, and reads the comments of the whole account)
+- `getAttachments({ taskId | sectionId | projectId }): Promise<CommentAttachment[]>` (files attached to comments, oldest first, as `{ attachment, commentId, taskId, projectId, postedAt }`. `taskId`: only that task, without subtasks, 1 request. `sectionId` or `projectId`: active tasks and subtasks, and the comments of the project itself; 1 request for every 200 tasks plus 2 `/sync` requests, one of them a full sync, that read the comments of the whole account)
+- `downloadAttachment(attachment): Promise<Blob>` (takes the `attachment` of `getAttachments` or the `fileAttachment` of a comment; the file is held in memory. Not in browsers, because of CORS. The API token is only sent to Todoist. `status` 403 when the file was deleted)
+
+- `CreateTaskTreeResult` is `{ ok, tasks }`, with the tree of the request as `{ id, content, error?, subtasks }`. A failed task does NOT throw: `id` is `null`, `error` says why, its subtasks are not created and the other tasks are. It throws when the first request fails as a whole.
+- `ExportedProject` is `{ project, sections, tasks, comments? }`. Each section has its `tasks`, and each task its `subtasks`, nested; `tasks` at the top has only those without a section. Tasks and the project have `comments`, oldest first, only with `includeComments`.
 
 ## Errors
 
-Every failure throws `TodoistError` (except a failed command in `sync.write`), with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. `message` includes the argument that Todoist rejected and why, when the API says so; use `status` and `errorTag` in code, not the text. The SDK does not retry. The API token is redacted.
+Every failure throws `TodoistError` (except a failed command in `sync.write` and a failed task in `helpers.createTaskTree`), with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. `message` includes the argument that Todoist rejected and why, when the API says so; use `status` and `errorTag` in code, not the text. The SDK does not retry. The API token is redacted.
 
 Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync` (the `sync` methods): 1000 incremental and 100 full syncs per user every 15 minutes. Do not assume a number for the other methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
 

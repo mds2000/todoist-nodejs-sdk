@@ -89,7 +89,8 @@ export const createSyncResource = (http: HttpClient) => {
      * Sends up to 100 changes in one request. Todoist applies them in order.
      *
      * **A command that fails does not throw**: the ones before it stay applied and the ones after it still run. Check
-     * `ok`, and `results` for the error of each command.
+     * `ok`, and `results` for the error of each command. A command that uses the `tempId` of one that failed also runs:
+     * the subtask of a task that failed is created without a parent.
      *
      * When the whole request fails with 500 or 503, or there is no response, some commands may have been applied. To
      * retry without repeating them, set the `uuid` of each command yourself and send the same ones again.
@@ -148,12 +149,15 @@ export const createSyncResource = (http: HttpClient) => {
         }
         return { uuid, type, ok: false, error: http.toApiError(status, status?.http_code) };
       });
+      const failedTempIds = new Set(rawCommands.filter((_command, index) => !results[index]?.ok).map((c) => c.temp_id));
       return {
         ok: results.every(({ ok }) => ok),
         results,
-        // Only the IDs of the caller, not the generated ones.
+        // Only the IDs of the caller, not the generated ones. Todoist also sends an ID for commands that failed.
         tempIdMapping: Object.fromEntries(
-          Object.entries(response.temp_id_mapping ?? {}).filter(([tempId]) => tempIds.has(tempId)),
+          Object.entries(response.temp_id_mapping ?? {}).filter(
+            ([tempId]) => tempIds.has(tempId) && !failedTempIds.has(tempId),
+          ),
         ),
       };
     },
