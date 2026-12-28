@@ -4,15 +4,16 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 
 ## Commands
 
-| Command             | What it does                                             |
-| ------------------- | -------------------------------------------------------- |
-| `npm ci`            | Install dependencies                                     |
-| `npm run lint`      | Type-check (`tsc`)                                       |
-| `npm test`          | Unit tests; one file: `npx jest tests/tasks.spec.ts`     |
-| `npm run build`     | Build CJS, ESM and `.d.ts` into `dist/`                  |
-| `npm run format`    | Format with Prettier                                     |
-| `npm run api:drift` | Compare the live OpenAPI spec with `api-coverage.json`   |
-| `npm run api:types` | Regenerate `generated/todoist-api.ts` from the live spec |
+| Command             | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `npm ci`            | Install dependencies                                      |
+| `npm run lint`      | Type-check (`tsc`)                                        |
+| `npm test`          | Unit tests; one file: `npx jest tests/tasks.spec.ts`      |
+| `npm run test:e2e`  | End-to-end tests against the real API. Only people run it |
+| `npm run build`     | Build CJS, ESM and `.d.ts` into `dist/`                   |
+| `npm run format`    | Format with Prettier                                      |
+| `npm run api:drift` | Compare the live OpenAPI spec with `api-coverage.json`    |
+| `npm run api:types` | Regenerate `generated/todoist-api.ts` from the live spec  |
 
 `lint`, `test` and `build` are independent, so they can run at the same time.
 
@@ -27,6 +28,7 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 - `pagination.ts`: `collectAllPages`.
 - `validation.ts`: `validateFilters`, for the optional filters of list methods, and `validateQuery`. Internal.
 - `generated/todoist-api.ts`: generated and about 18,000 lines. Never edit it; search it by `operationId` or schema name instead of reading it whole.
+- `e2e/<resource>.e2e.ts`: end-to-end tests, one file per resource. `account.ts` checks that the token is from the test account and deletes what the tests create.
 - `api-coverage.json`: every API operation, either `supported` (SDK method), `tracked` (issue number) or `notPlanned`. `outsideSpec` has the SDK methods whose endpoint is not in the OpenAPI spec.
 
 ## Conventions
@@ -58,7 +60,8 @@ Write it in this order, and only what the name and the type do not say. Take fac
 - Branch from `develop` and open pull requests against `develop`. `main` is only for releases, and pushing to it publishes to npm.
 - Every change that users can notice needs a file in `.changeset/` (`minor` for features, `patch` for fixes). Never edit `CHANGELOG.md` or the version by hand.
 - Before opening a pull request, run `lint`, `test`, `build` and `format:check`.
-- Tests mock `fetch`. Never call the real API from tests, and never read `.env`: it holds a personal token.
+- Tests in `tests/` mock `fetch` and never call the real API. Only the ones in `e2e/` do. Never read `.env`: it holds a personal token.
+- Agents do not run `npm run test:e2e`: ask the user to run it, always before a release. Every SDK method needs a call in `e2e/<resource>.e2e.ts` (`tests/e2e-coverage.spec.ts` checks it). Start the name of everything they create with `tag`, and use at most one personal project per file: free plans allow 5.
 
 ## Todoist documentation
 
