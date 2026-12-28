@@ -56,6 +56,6 @@ export class Todoist {
     this.workspaces = createWorkspacesResource(http);
     this.folders = createFoldersResource(http);
     this.sync = createSyncResource(http);
-    this.helpers = createHelpersResource(this);
+    this.helpers = createHelpersResource(this, http);
   }
 }

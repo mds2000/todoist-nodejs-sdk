@@ -447,4 +447,178 @@ describe('Todoist Helpers', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });
+
+  describe('getAttachments', () => {
+    const note = (id: string, overrides = {}) =>
+      rawComment({
+        id,
+        item_id: null,
+        project_id: null,
+        file_attachment: { file_url: `${FILE_URL}?${id}` },
+        ...overrides,
+      });
+
+    const respond = (tasks: string[], notes: object[] = [], project_notes: object[] = []) => {
+      mockFetch.mockImplementation(async (url: string, { body }: { body?: URLSearchParams }) => {
+        const { pathname } = new URL(url);
+        if (pathname.endsWith('/comments')) return okResponse({ results: notes, next_cursor: null });
+        if (pathname.endsWith('/tasks')) {
+          return okResponse({ results: tasks.map((id) => rawTask({ id })), next_cursor: null });
+        }
+        const isFull = body?.get('sync_token') === '*';
+        return okResponse({ sync_token: 't', full_sync: isFull, ...(isFull ? { notes, project_notes } : {}) });
+      });
+    };
+
+    it('returns the files of a task, oldest first, without comments that have no file', async () => {
+      respond(
+        [],
+        [
+          rawComment({ id: 'new', posted_at: '2025-02-01T00:00:00Z', file_attachment: { file_url: FILE_URL } }),
+          rawComment({ id: 'text' }),
+          rawComment({ id: 'link', file_attachment: { resource_type: 'website' } }),
+          rawComment({ id: 'old', posted_at: '2025-01-01T00:00:00Z', file_attachment: { file_url: FILE_URL } }),
+        ],
+      );
+
+      const result = await todoist.helpers.getAttachments({ taskId: 't1' });
+
+      expect(requests()).toEqual(['GET /api/v1/comments']);
+      expect(calledUrl(mockFetch).searchParams.get('task_id')).toBe('t1');
+      expect(result.map(({ commentId }) => commentId)).toEqual(['old', 'new']);
+      expect(result[0]).toMatchObject({
+        attachment: { fileUrl: FILE_URL },
+        taskId: 't1',
+        projectId: null,
+        postedAt: '2025-01-01T00:00:00Z',
+      });
+    });
+
+    const NOTES = [note('a', { item_id: 't1' }), note('b', { item_id: 'other' }), note('c', { item_id: 't2' })];
+    const PROJECT_NOTES = [note('d', { project_id: 'p1' }), note('e', { project_id: 'p2' })];
+
+    it.each([
+      [{ projectId: 'p1' }, 'project_id', ['a', 'c', 'd']],
+      [{ sectionId: 's1' }, 'section_id', ['a', 'c']],
+    ] as const)('returns only the files of %j', async (request, param, expected) => {
+      respond(['t1', 't2'], NOTES, PROJECT_NOTES);
+
+      const result = await todoist.helpers.getAttachments(request);
+
+      expect(requests()).toEqual(['GET /api/v1/tasks', 'POST /api/v1/sync', 'POST /api/v1/sync']);
+      expect(calledUrl(mockFetch).searchParams.get(param)).toBe(Object.values(request)[0]);
+      expect(result.map(({ commentId }) => commentId)).toEqual(expected);
+    });
+
+    it('does not sync for a section without tasks', async () => {
+      respond([], NOTES, PROJECT_NOTES);
+      await expect(todoist.helpers.getAttachments({ sectionId: 's1' })).resolves.toEqual([]);
+      expect(requests()).toEqual(['GET /api/v1/tasks']);
+    });
+
+    it.each([undefined, {}, { taskId: '' }, { taskId: null }, { taskId: 't', projectId: 'p' }])(
+      'requires exactly one parent: %j',
+      async (request) => {
+        await expect(todoist.helpers.getAttachments(request as any)).rejects.toThrow(
+          new TodoistError('exactly one of taskId, sectionId or projectId is required to getAttachments'),
+        );
+        expect(mockFetch).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('downloadAttachment', () => {
+    const CDN = 'https://cdn.example.com/file?signature=1';
+    const redirect = (location: string, status = 302) =>
+      new Response(null, { status, headers: { Location: location } });
+    const download = (fileUrl: string) => todoist.helpers.downloadAttachment({ fileUrl });
+    /** URL of each request, and the token it carried. */
+    const sent = () => mockFetch.mock.calls.map(([url, { headers }]) => [url, headers.Authorization]);
+
+    it('sends the token to Todoist, but not to the host that serves the file', async () => {
+      mockFetch
+        .mockResolvedValueOnce(redirect(CDN))
+        .mockResolvedValueOnce(new Response('hola', { headers: { 'Content-Type': 'text/plain' } }));
+
+      const file = await download(FILE_URL);
+
+      expect(await file.text()).toBe('hola');
+      expect(file.type).toBe('text/plain');
+      expect(sent()).toEqual([
+        [FILE_URL, 'Bearer test-api-key'],
+        [CDN, undefined],
+      ]);
+      expect(mockFetch.mock.calls.every(([, { redirect }]) => redirect === 'manual')).toBe(true);
+    });
+
+    it.each([
+      'https://example.com/file.pdf',
+      'http://files.todoist.com/file.pdf',
+      'https://files.todoist.com:8443/file.pdf',
+      'https://files.todoist.com.example.com/file.pdf',
+      'https://files.todoist.com@example.com/file.pdf',
+      'https://api.todoist.com/file.pdf',
+    ])('does not send the token to %s', async (url) => {
+      mockFetch.mockResolvedValueOnce(new Response('x'));
+      await download(url);
+      expect(mockFetch.mock.calls[0][1].headers).toEqual({});
+    });
+
+    it('follows a relative redirect', async () => {
+      mockFetch.mockResolvedValueOnce(redirect('/b')).mockResolvedValueOnce(new Response('x'));
+      await download('https://example.com/a');
+      expect(sent()[1]).toEqual(['https://example.com/b', undefined]);
+    });
+
+    it('throws instead of returning the login page', async () => {
+      mockFetch.mockResolvedValueOnce(redirect('https://app.todoist.com/auth/login'));
+      await expect(download(FILE_URL)).rejects.toThrow(
+        new TodoistError('Could not download the file: Todoist asked to log in. Check the API token'),
+      );
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws with the status when the server rejects the download', async () => {
+      mockFetch.mockResolvedValueOnce(new Response('no', { status: 429, headers: { 'Retry-After': '30' } }));
+      await expect(download(FILE_URL)).rejects.toMatchObject({
+        name: 'TodoistError',
+        message: 'Could not download the file: HTTP 429',
+        status: 429,
+        retryAfter: 30,
+      });
+    });
+
+    it('stops after 5 redirects', async () => {
+      mockFetch.mockImplementation(async () => redirect(CDN));
+      await expect(download(FILE_URL)).rejects.toThrow('Could not download the file: too many redirects');
+      expect(mockFetch).toHaveBeenCalledTimes(6);
+    });
+
+    it('redacts the token from network errors, also while reading the file', async () => {
+      const broken = new Response('x');
+      jest.spyOn(broken, 'blob').mockRejectedValue(new Error('lost test-api-key'));
+      mockFetch.mockRejectedValueOnce(new Error('failed test-api-key')).mockResolvedValueOnce(broken);
+
+      const message = 'Could not download the file: network error:';
+      await expect(download(FILE_URL)).rejects.toThrow(new TodoistError(`${message} failed [REDACTED]`));
+      await expect(download(FILE_URL)).rejects.toThrow(new TodoistError(`${message} lost [REDACTED]`));
+    });
+
+    it.each(['not a url', 'file:///etc/passwd', 'data:text/plain,x'])('rejects the URL %s', async (url) => {
+      await expect(download(url)).rejects.toThrow('Could not download the file: its URL is not valid');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('rejects a redirect to something that is not a web page', async () => {
+      mockFetch.mockResolvedValueOnce(redirect('file:///etc/passwd'));
+      await expect(download(FILE_URL)).rejects.toThrow('Could not download the file: its URL is not valid');
+    });
+
+    it.each([undefined, {}, { fileUrl: null }])('requires a fileUrl: %j', async (attachment) => {
+      await expect(todoist.helpers.downloadAttachment(attachment as any)).rejects.toThrow(
+        new TodoistError('attachment.fileUrl is required to downloadAttachment'),
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
 });

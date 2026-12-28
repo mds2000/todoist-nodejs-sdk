@@ -1,4 +1,4 @@
-import { TodoistError, type CommentParent } from './types';
+import { TodoistError, type CommentParent, type GetAttachmentsRequest } from './types';
 
 /**
  * Rejects filters that are empty (`''` or `null`). Only `undefined` means "no filter": an ID that is empty by mistake
@@ -22,6 +22,14 @@ export const validateCommentParent = (request: CommentParent | undefined, method
   const given = [request?.taskId, request?.projectId].filter((id) => id !== undefined && id !== null);
   if (given.length !== 1 || !given[0]) {
     throw new TodoistError(`exactly one of taskId or projectId is required to ${method}`);
+  }
+};
+
+/** Requires a task, a section or a project, and only one of them. */
+export const validateAttachmentParent = (request: GetAttachmentsRequest | undefined, method: string): void => {
+  const given = [request?.taskId, request?.sectionId, request?.projectId].filter((id) => id !== undefined);
+  if (given.length !== 1 || !given[0]) {
+    throw new TodoistError(`exactly one of taskId, sectionId or projectId is required to ${method}`);
   }
 };
 

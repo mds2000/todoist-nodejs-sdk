@@ -1,4 +1,4 @@
-import type { ExportedTask, Task } from '../index';
+import { Todoist, type ExportedTask, type GetAttachmentsRequest, type Task } from '../index';
 import { createProject, date, expectStatus, ids, itWithoutPlan, tag, todoist, workspaceId } from './helpers';
 
 const { helpers } = todoist;
@@ -159,5 +159,58 @@ describe('helpers', () => {
       [empty.id, []],
     ]);
     expect(result.comments!.map(({ content }) => content)).toEqual(['on the project']);
+  });
+
+  describe('attachments', () => {
+    const attach = (parent: { taskId: string } | { projectId: string }, contents: string) =>
+      helpers.attachFile({ ...parent, file: Buffer.from(contents), fileName: `${tag}.txt`, fileType: 'text/plain' });
+
+    it('getAttachments finds the files, and downloadAttachment returns their contents', async () => {
+      const project = await createProject('attachments', { workspaceId });
+      const section = await todoist.sections.createSection({ name: 's', projectId: project.id });
+      const { tasks } = await helpers.createTaskTree({
+        projectId: project.id,
+        sectionId: section.id,
+        tasks: [{ content: 'a', subtasks: [{ content: 'a1' }] }],
+      });
+      const task = { taskId: tasks[0]!.id! };
+      const subtask = { taskId: tasks[0]!.subtasks[0]!.id! };
+      const outside = { taskId: (await todoist.tasks.createTask({ content: 'b', projectId: project.id })).id };
+      await todoist.comments.createComment({ ...task, content: 'without a file' });
+      // One at a time, so that their dates follow this order.
+      await attach(task, 'on the task');
+      await attach(subtask, 'on the subtask');
+      await attach(outside, 'outside the section');
+      await attach({ projectId: project.id }, 'on the project');
+
+      const contents = async (request: GetAttachmentsRequest) => {
+        const found = await helpers.getAttachments(request);
+        const files = await Promise.all(found.map(({ attachment }) => helpers.downloadAttachment(attachment)));
+        return Promise.all(files.map((file) => file.text()));
+      };
+      const inSection = ['on the task', 'on the subtask'];
+      expect((await contents(task)).sort()).toEqual(['on the task']);
+      expect((await contents({ sectionId: section.id })).sort()).toEqual([...inSection].sort());
+      expect((await contents({ projectId: project.id })).sort()).toEqual(
+        [...inSection, 'outside the section', 'on the project'].sort(),
+      );
+    });
+
+    it('downloadAttachment fails without a valid token, instead of returning the login page', async () => {
+      const { fileAttachment } = await attach({ taskId }, 'private');
+      const stranger = new Todoist({ apiKey: 'not-a-token' });
+
+      await expect(stranger.helpers.downloadAttachment(fileAttachment!)).rejects.toMatchObject({
+        name: 'TodoistError',
+      });
+    });
+
+    it('downloadAttachment of a deleted file', async () => {
+      const upload = await todoist.uploads.uploadFile({ file: Buffer.from('x'), fileName: `${tag}.txt` });
+      const comment = await todoist.comments.createComment({ taskId, content: 'x', attachment: upload });
+      await todoist.uploads.deleteUpload(upload.fileUrl);
+
+      await expectStatus(helpers.downloadAttachment(comment.fileAttachment!), 403);
+    });
   });
 });

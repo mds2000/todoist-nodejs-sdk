@@ -1,16 +1,21 @@
-import { buildProjectExport, groupComments } from '../project-export';
+import type { HttpClient } from '../http';
+import { buildProjectExport, groupComments, sortByDate } from '../project-export';
 import { flattenTaskTree, TASKS_PER_REQUEST, toItemAddArgs, validateTaskTree, type TaskEntry } from '../task-tree';
 import {
   TodoistError,
   type AttachFileRequest,
   type Comment,
+  type CommentAttachment,
   type CreateTaskTreeRequest,
   type CreateTaskTreeResult,
+  type DownloadedFile,
   type ExportedProject,
   type ExportProjectRequest,
+  type FileAttachment,
+  type GetAttachmentsRequest,
   type SyncComment,
 } from '../types';
-import { validateCommentParent, validateFilters } from '../validation';
+import { validateAttachmentParent, validateCommentParent, validateFilters } from '../validation';
 import type { createCommentsResource } from './comments';
 import type { createProjectsResource } from './projects';
 import type { createSectionsResource } from './sections';
@@ -38,8 +43,14 @@ const readComments = async (sync: HelperResources['sync']): Promise<SyncComment[
   return [...comments.values()].filter(({ isDeleted }) => !isDeleted);
 };
 
-/** Methods that make several requests. They only use the public methods of the other resources. */
-export const createHelpersResource = ({ comments, projects, sections, sync, tasks, uploads }: HelperResources) => ({
+/**
+ * Methods that make several requests. They only use the public methods of the other resources, except the download of a
+ * file, which is not part of the API.
+ */
+export const createHelpersResource = (
+  { comments, projects, sections, sync, tasks, uploads }: HelperResources,
+  http: HttpClient,
+) => ({
   /**
    * Uploads a file, adds it to a task or a project as a new comment, and returns the comment. Needs exactly one of
    * `taskId` and `projectId`. Makes 2 requests.
@@ -202,5 +213,82 @@ export const createHelpersResource = ({ comments, projects, sections, sync, task
     // After the others, so that a project that does not exist does not use up a full sync.
     const projectComments = request.includeComments ? groupComments(await readComments(sync)) : undefined;
     return buildProjectExport(project, projectSections, projectTasks, projectComments);
+  },
+  /**
+   * Returns the files attached to the comments of a task, a section or a project, oldest first. Needs exactly one of
+   * `taskId`, `sectionId` and `projectId`. To get their contents, use `downloadAttachment`.
+   *
+   * With `taskId`, it reads only the comments of that task, not those of its subtasks: 1 request for every 200 comments.
+   *
+   * A section includes all of its active tasks and subtasks, and a project also the comments of the project itself. It
+   * makes 1 request for every 200 tasks, and 2 to `/sync` that read the comments of **the whole account**, because the
+   * REST API needs one request per task. Todoist allows 100 full syncs per user every 15 minutes, and this makes one.
+   *
+   * @throws {TodoistError} When `taskId`, `sectionId` and `projectId` are all missing, or more than one is set. If any
+   * request fails, nothing is returned.
+   *
+   * @example
+   * const attachments = await todoist.helpers.getAttachments({ projectId: 'project-id' });
+   * for (const { attachment, taskId } of attachments) {
+   *   console.log(taskId, attachment.fileName, attachment.fileSize);
+   * }
+   */
+  getAttachments: async (request: GetAttachmentsRequest): Promise<CommentAttachment[]> => {
+    validateAttachmentParent(request, 'getAttachments');
+    const { taskId, sectionId, projectId } = request;
+
+    let found: SyncComment[];
+    if (taskId !== undefined) {
+      const taskComments = await comments.getComments({ taskId });
+      found = taskComments.map((comment) => ({ ...comment, taskId, projectId: null }));
+    } else {
+      const parentTasks = await tasks.getTasks(sectionId !== undefined ? { sectionId } : { projectId });
+      const taskIds = new Set(parentTasks.map(({ id }) => id));
+      // An empty section has no comments, so it does not use up a full sync.
+      const all = projectId === undefined && taskIds.size === 0 ? [] : await readComments(sync);
+      found = all.filter((comment) =>
+        comment.taskId ? taskIds.has(comment.taskId) : projectId !== undefined && comment.projectId === projectId,
+      );
+    }
+
+    return sortByDate(found).flatMap(({ id, fileAttachment, taskId, projectId, postedAt }) =>
+      // Some attachments are not files, and have no `fileUrl`.
+      fileAttachment?.fileUrl
+        ? [
+            {
+              attachment: { ...fileAttachment, fileUrl: fileAttachment.fileUrl },
+              commentId: id,
+              taskId,
+              projectId,
+              postedAt,
+            },
+          ]
+        : [],
+    );
+  },
+  /**
+   * Downloads the file of a comment and returns its contents as a `Blob`, held in memory: check `fileSize` first if it
+   * can be large. Makes 1 request, and follows up to 5 redirects.
+   *
+   * **It does not work in browsers** with files uploaded to Todoist, because their server does not allow it (CORS).
+   *
+   * An attachment can also be a URL of any other server, chosen by whoever wrote the comment. The API token is never
+   * sent there, but in a server of your own, check the URL first if you do not trust the author.
+   *
+   * @param attachment One from `getAttachments`, or the `fileAttachment` of a comment.
+   *
+   * @throws {TodoistError} When the attachment has no `fileUrl` or it is not valid, there are too many redirects, or
+   * Todoist asks to log in, because it did not accept the API token. With `status` when the server rejects the
+   * download: 403 when the file was deleted from Todoist.
+   *
+   * @example
+   * const file = await todoist.helpers.downloadAttachment(attachment);
+   * await writeFile('agenda.pdf', Buffer.from(await file.arrayBuffer())); // from 'node:fs/promises'
+   */
+  downloadAttachment: async (attachment: Pick<FileAttachment, 'fileUrl'>): Promise<DownloadedFile> => {
+    if (!attachment?.fileUrl) {
+      throw new TodoistError('attachment.fileUrl is required to downloadAttachment');
+    }
+    return http.downloadFile(attachment.fileUrl);
   },
 });

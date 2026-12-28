@@ -20,9 +20,9 @@ Unofficial TypeScript SDK for the Todoist API v1, published to npm. It has no ru
 ## Layout
 
 - `index.ts`: `Todoist` class and public exports.
-- `http.ts`: authenticated transport, error handling and token redaction. Internal.
+- `http.ts`: authenticated transport, file downloads, error handling and token redaction. Internal.
 - `resources/<resource>.ts`: SDK methods, one factory per resource.
-- `resources/helpers.ts`: methods that make several requests, in `todoist.helpers`. They only use the public methods of the other resources, and their JSDoc says how many requests they make.
+- `resources/helpers.ts`: methods that make several requests, in `todoist.helpers`. They only use the public methods of the other resources (except `downloadAttachment`, which uses `http.downloadFile`), and their JSDoc says how many requests they make.
 - `types/<resource>.ts`: public types. Everything exported from `types/` is public API.
 - `mappers/<resource>.ts`: raw API response to public type.
 - `raw.ts`: aliases for the raw API types. Internal.
