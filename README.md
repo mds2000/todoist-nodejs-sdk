@@ -409,7 +409,7 @@ await todoist.comments.createComment({
   attachment: upload,
 });
 
-// Delete an uploaded file
+// Delete an uploaded file. The comments that have it attached can no longer open it
 await todoist.uploads.deleteUpload(upload.fileUrl);
 ```
 
