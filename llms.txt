@@ -174,7 +174,7 @@ Many reads or changes in one request, through `/sync`.
 - `fileAttachment` in `note_add` must be the result of `uploads.uploadFile`; external URLs are rejected (`createComment` accepts them).
 - Command types are those of the Todoist Sync guide: a task is `item`, a comment is `note`. Typed: `item_add`, `item_update`, `item_move`, `item_close`, `item_complete`, `item_uncomplete`, `item_delete`, and `_add`, `_update` and `_delete` for `project`, `section`, `label`, `note` and `filter`. Any other type is accepted. Arguments are camelCase (`projectId`, `itemId`); in commands that are not typed, nested objects are sent as they are.
 - `tempId` stands for the ID of an object in later commands of the same call. Real IDs are in `result.tempIdMapping`, only for commands with a `tempId`.
-- A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied.
+- A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied, also those that use the `tempId` of the failed one: the subtask of a task that failed is created without a parent. To avoid it, use `helpers.createTaskTree` or send the subtasks in another call.
 - To retry after a timeout or 5xx, set `uuid` in each command and send the same ones: Todoist skips those that succeeded.
 
 ## helpers
@@ -182,7 +182,7 @@ Many reads or changes in one request, through `/sync`.
 Common jobs that need several requests.
 
 - `attachFile({ taskId | projectId, file, fileName, fileType?, content?, uidsToNotify? }): Promise<Comment>` (uploads a file and adds it as a comment; exactly one of `taskId` and `projectId`; `content` is `fileName` by default. 2 requests. If Todoist rejects the comment, the file is deleted; after a network error or a 5xx it is kept, because the comment may exist)
-- `createTaskTree({ tasks, projectId?, sectionId?, parentId? }): Promise<CreateTaskTreeResult>` (each task has the fields of `createTask`, without IDs of a parent and `order`, and `subtasks?`, nested; the order is kept. 1 request for every 50 tasks)
+- `createTaskTree({ tasks, projectId?, sectionId?, parentId? }): Promise<CreateTaskTreeResult>` (each task has the fields of `createTask`, without IDs of a parent and `order`, and `subtasks?`, nested; the order is kept. Each level of subtasks takes 1 request for every 50 tasks)
 
 - `CreateTaskTreeResult` is `{ ok, tasks }`, with the tree of the request as `{ id, content, error?, subtasks }`. A failed task does NOT throw: `id` is `null`, `error` says why, its subtasks are not created and the other tasks are. It throws when the first request fails as a whole.
 

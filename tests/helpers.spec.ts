@@ -121,29 +121,23 @@ describe('Todoist Helpers', () => {
       args: Record<string, unknown>;
     }
     const FAILURE = { error: 'Invalid date', error_tag: 'INVALID_ARGUMENT_VALUE', http_code: 400 };
-    const NO_PARENT = { error: 'Invalid temporary id', http_code: 400 };
 
     const commands = (call: number): SentCommand[] => JSON.parse(mockFetch.mock.calls[call][1].body.get('commands'));
 
     /** Answers a sync request: every command works, except those whose content starts with `bad`. */
     const answer = (_url: string, { body }: { body: URLSearchParams }) => {
       const sent: SentCommand[] = JSON.parse(body.get('commands')!);
-      const failed = new Set<unknown>();
-      const statuses = sent.map(({ uuid, temp_id, args }) => {
-        const status = failed.has(args.parent_id) ? NO_PARENT : String(args.content).startsWith('bad') ? FAILURE : 'ok';
-        if (status !== 'ok') failed.add(temp_id);
-        return [uuid, status];
-      });
-      const created = sent.filter(({ temp_id }) => !failed.has(temp_id));
+      const status = (content: unknown) => (String(content).startsWith('bad') ? FAILURE : 'ok');
       return Promise.resolve(
         okResponse({
-          sync_status: Object.fromEntries(statuses),
-          temp_id_mapping: Object.fromEntries(created.map(({ temp_id, args }) => [temp_id, `id of ${args.content}`])),
+          sync_status: Object.fromEntries(sent.map(({ uuid, args }) => [uuid, status(args.content)])),
+          // Todoist also sends an ID for the commands that fail.
+          temp_id_mapping: Object.fromEntries(sent.map(({ temp_id, args }) => [temp_id, `id of ${args.content}`])),
         }),
       );
     };
 
-    it('creates the tree in one request, in order, with each parent before its subtasks', async () => {
+    it('creates the tree in order, with one request for each level', async () => {
       mockFetch.mockImplementation(answer);
 
       const result = await todoist.helpers.createTaskTree({
@@ -151,27 +145,29 @@ describe('Todoist Helpers', () => {
         sectionId: 'section-1',
         tasks: [
           { content: 'a', subtasks: [{ content: 'a1', subtasks: [{ content: 'a11' }] }, { content: 'a2' }] },
-          { content: 'b' },
+          { content: 'b', subtasks: [{ content: 'b1' }] },
         ],
       });
 
-      expect(requests()).toEqual(['POST /api/v1/sync']);
-      const sent = commands(0);
-      const [a, a1] = sent.map(({ temp_id }) => temp_id);
-      const root = { project_id: 'project-1', section_id: 'section-1' };
-      const auto = { auto_parse_labels: true };
-      expect(sent.map(({ type }) => type)).toEqual(Array(5).fill('item_add'));
-      expect(sent.map(({ args }) => args)).toEqual([
-        { content: 'a', ...root, ...auto },
-        { content: 'a1', parent_id: a, ...auto },
-        { content: 'a11', parent_id: a1, ...auto },
-        { content: 'a2', parent_id: a, ...auto },
-        { content: 'b', ...root, ...auto },
+      expect(requests()).toEqual(Array(3).fill('POST /api/v1/sync'));
+      const root = { project_id: 'project-1', section_id: 'section-1', auto_parse_labels: true };
+      const child = (parent: string) => ({ parent_id: `id of ${parent}`, auto_parse_labels: true });
+      expect([0, 1, 2].map((call) => commands(call).map(({ args }) => args))).toEqual([
+        [
+          { content: 'a', ...root },
+          { content: 'b', ...root },
+        ],
+        [
+          { content: 'a1', ...child('a') },
+          { content: 'a2', ...child('a') },
+          { content: 'b1', ...child('b') },
+        ],
+        [{ content: 'a11', ...child('a1') }],
       ]);
       const node = (content: string, subtasks: unknown[] = []) => ({ id: `id of ${content}`, content, subtasks });
       expect(result).toEqual({
         ok: true,
-        tasks: [node('a', [node('a1', [node('a11')]), node('a2')]), node('b')],
+        tasks: [node('a', [node('a1', [node('a11')]), node('a2')]), node('b', [node('b1')])],
       });
     });
 
@@ -239,6 +235,9 @@ describe('Todoist Helpers', () => {
       });
 
       expect(ok).toBe(false);
+      // The subtasks are never sent: Todoist would create them without their parent.
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(commands(0).map(({ args }) => args.content)).toEqual(['bad', 'c']);
       expect(tasks[0]).toMatchObject({ id: null, error: { status: 400, errorTag: 'INVALID_ARGUMENT_VALUE' } });
       const orphan = { id: null, error: { message: 'Not created, because its parent task was not created' } };
       expect(tasks[0]?.subtasks[0]).toMatchObject(orphan);
@@ -248,28 +247,29 @@ describe('Todoist Helpers', () => {
 
     const many = (length: number) => Array.from({ length }, (_item, index) => ({ content: `s${index}` }));
 
-    it('splits more than 50 tasks, with the real ID of a parent from an earlier request', async () => {
+    it('splits a level with more than 50 tasks', async () => {
       mockFetch.mockImplementation(answer);
 
       const { ok, tasks } = await todoist.helpers.createTaskTree({ tasks: [{ content: 'a', subtasks: many(70) }] });
 
       expect(ok).toBe(true);
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect([commands(0).length, commands(1).length]).toEqual([50, 21]);
-      expect(commands(1).every(({ args }) => args.parent_id === 'id of a')).toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect([0, 1, 2].map((call) => commands(call).length)).toEqual([1, 50, 20]);
       expect(tasks[0]?.subtasks.map(({ id }) => id)).toEqual(many(70).map(({ content }) => `id of ${content}`));
     });
 
-    it('does not send the subtasks of a task that failed in an earlier request', async () => {
-      mockFetch.mockImplementation(answer);
+    it('does not create subtasks when Todoist does not return the ID of the parent', async () => {
+      mockFetch.mockImplementation(async (_url: string, { body }: { body: URLSearchParams }) =>
+        okResponse({ sync_status: { [JSON.parse(body.get('commands')!)[0].uuid]: 'ok' } }),
+      );
 
-      const { tasks } = await todoist.helpers.createTaskTree({
-        tasks: [{ content: 'bad', subtasks: many(70) }, { content: 'c' }],
+      const { ok, tasks } = await todoist.helpers.createTaskTree({
+        tasks: [{ content: 'a', subtasks: [{ content: 'a1' }] }],
       });
 
-      expect(commands(1).map(({ args }) => args.content)).toEqual(['c']);
-      expect(tasks[0]?.subtasks.every(({ id, error }) => id === null && error)).toBe(true);
-      expect(tasks[1]?.id).toBe('id of c');
+      expect(ok).toBe(false);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(tasks[0]?.error?.message).toBe('Todoist did not return the ID of the task');
     });
 
     it('throws when the first request fails', async () => {

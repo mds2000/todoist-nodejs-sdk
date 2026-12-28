@@ -101,15 +101,13 @@ describe('helpers', () => {
 
       expect(ok).toBe(false);
       // In any project: it could have ended in the Inbox.
-      const all = contents(await tasks.getTasks());
-      expect(all).toContain(`${tag} good`);
-      expect(all).not.toContain(`${tag} bad`);
-      expect(all).not.toContain(`${tag} orphan`);
+      const all = contents(await tasks.getTasks()).filter((content) => content.startsWith(`${tag} `));
+      expect(all).toEqual([`${tag} good`]);
       expect(created[0]).toMatchObject({ id: null, error: { name: 'TodoistError' } });
       expect(created[0]?.subtasks[0]).toMatchObject({ id: null, error: { name: 'TodoistError' } });
     });
 
-    it('creates more than 50 tasks, in two requests', async () => {
+    it('creates a level with more than 50 tasks', async () => {
       const subtasks = Array.from({ length: 55 }, (_item, index) => ({ content: String(index) }));
       const { ok, tasks: created } = await helpers.createTaskTree({
         projectId,

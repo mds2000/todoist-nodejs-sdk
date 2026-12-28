@@ -433,7 +433,7 @@ const comment = await todoist.helpers.attachFile({
 If Todoist rejects the comment, the uploaded file is deleted.
 
 ```typescript
-// Create tasks with nested subtasks, in order. One request for every 50 tasks
+// Create tasks with nested subtasks, in order. Each level takes one request for every 50 tasks
 const { ok, tasks } = await todoist.helpers.createTaskTree({
   projectId: 'project-id',
   tasks: [

@@ -2,4 +2,4 @@
 'todoist-nodejs-sdk': minor
 ---
 
-Add `helpers.createTaskTree`, which creates tasks with nested subtasks from one object, with one request for every 50 tasks.
+Add `helpers.createTaskTree`, which creates tasks with nested subtasks from one object.

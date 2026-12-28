@@ -10,21 +10,25 @@ export const TASKS_PER_REQUEST = 50;
 export interface TaskEntry {
   task: TaskTreeNode;
   tempId: string;
+  /** 0 for the tasks at the top. */
+  level: number;
   parent?: TaskEntry;
   result: CreatedTaskNode;
 }
 
-/** Lists every task of the tree, each one after its parent and with its subtasks right behind. */
+/** Lists every task of the tree, one level after another. Subtasks of the same parent keep their order. */
 export const flattenTaskTree = (tasks: readonly TaskTreeNode[]): TaskEntry[] => {
   const entries: TaskEntry[] = [];
   const add = (task: TaskTreeNode, parent?: TaskEntry): void => {
     const result: CreatedTaskNode = { id: null, content: task?.content, subtasks: [] };
-    const entry: TaskEntry = { task, tempId: `task-${entries.length}`, parent, result };
-    entries.push(entry);
     parent?.result.subtasks.push(result);
-    for (const subtask of task?.subtasks ?? []) add(subtask, entry);
+    entries.push({ task, tempId: `task-${entries.length}`, level: parent ? parent.level + 1 : 0, parent, result });
   };
   for (const task of tasks) add(task);
+  // The list grows while it is read: the subtasks of each task go to the end.
+  for (const entry of entries) {
+    for (const subtask of entry.task?.subtasks ?? []) add(subtask, entry);
+  }
   return entries;
 };
 

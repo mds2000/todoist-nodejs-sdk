@@ -68,8 +68,9 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
     }
   },
   /**
-   * Creates tasks with nested subtasks, in the given order, and returns their IDs in a tree of the same shape. Makes 1
-   * request for every 50 tasks, and 1 more to find the project when there is a `sectionId` without a `projectId`.
+   * Creates tasks with nested subtasks, in the given order, and returns their IDs in a tree of the same shape. Each level
+   * of subtasks takes 1 request for every 50 tasks. It makes 1 more to find the project when there is a `sectionId`
+   * without a `projectId`.
    *
    * **A task that fails does not throw**: check `ok`, and the `error` of each task. Its subtasks are not created, and
    * the other tasks are. When a request after the first one fails, its tasks and the ones that were not sent yet have
@@ -104,37 +105,37 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
       tempId,
       args: {
         ...toItemAddArgs(task),
-        // The parent is in the same request when it has no ID yet.
-        ...(parent ? { parentId: parent.result.id ?? parent.tempId } : { projectId, sectionId, parentId }),
+        ...(parent ? { parentId: parent.result.id! } : { projectId, sectionId, parentId }),
       },
     });
-    const parentFailed = ({ result, parent }: TaskEntry): boolean => {
-      if (!parent?.result.error) return false;
-      result.error = new TodoistError('Not created, because its parent task was not created');
-      return true;
-    };
 
+    // A task is never in the same request as its parent: if the parent fails, Todoist creates the subtask without it.
     const pending = [...entries];
-    let requests = 0;
+    let isFirst = true;
     while (pending.length > 0) {
+      const { level } = pending[0]!;
       const batch: TaskEntry[] = [];
-      while (pending.length > 0 && batch.length < TASKS_PER_REQUEST) {
+      while (pending[0]?.level === level && batch.length < TASKS_PER_REQUEST) {
         const entry = pending.shift()!;
-        if (!parentFailed(entry)) batch.push(entry);
+        if (entry.parent?.result.error) {
+          entry.result.error = new TodoistError('Not created, because its parent task was not created');
+        } else {
+          batch.push(entry);
+        }
       }
-      if (batch.length === 0) break;
+      if (batch.length === 0) continue;
 
       try {
         const { results, tempIdMapping } = await sync.write(batch.map(toCommand));
-        requests += 1;
-        batch.forEach((entry, index) => {
-          entry.result.id = tempIdMapping[entry.tempId] ?? null;
-          const error = results[index]?.error;
-          // The error of Todoist is about the ID of the parent, not about the cause.
-          if (error && !parentFailed(entry)) entry.result.error = error;
+        batch.forEach(({ tempId, result }, index) => {
+          result.id = tempIdMapping[tempId] ?? null;
+          const error =
+            results[index]?.error ??
+            (result.id ? undefined : new TodoistError('Todoist did not return the ID of the task'));
+          if (error) result.error = error;
         });
       } catch (error) {
-        if (requests === 0 || !(error instanceof TodoistError)) throw error;
+        if (isFirst || !(error instanceof TodoistError)) throw error;
         // Throwing would hide the IDs of the tasks that already exist.
         for (const { result } of batch) result.error = error;
         for (const { result } of pending) {
@@ -142,6 +143,7 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
         }
         break;
       }
+      isFirst = false;
     }
 
     return {
