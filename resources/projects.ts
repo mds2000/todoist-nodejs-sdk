@@ -189,10 +189,11 @@ export const createProjectsResource = (http: HttpClient) => {
       };
     },
     /**
-     * Creates a personal project and returns it.
+     * Creates a project and returns it. It is a personal project, unless `workspaceId` is given. To put it in a folder of
+     * the workspace, use `updateProject` with `folderId`.
      *
      * @throws {TodoistError} When `name` is missing. With `status` when Todoist rejects the project: for example, when
-     * the limit of active projects of the user's plan is reached.
+     * the limit of active projects of the user's plan is reached, or 404 when the workspace does not exist.
      *
      * @example
      * const project = await todoist.projects.createProject({
@@ -214,6 +215,7 @@ export const createProjectsResource = (http: HttpClient) => {
           name: request.name,
           description: request.description,
           parent_id: request.parentId,
+          workspace_id: request.workspaceId,
           color: request.color,
           is_favorite: request.isFavorite,
           view_style: request.viewStyle,
@@ -224,7 +226,8 @@ export const createProjectsResource = (http: HttpClient) => {
     /**
      * Updates a project and returns it. Omitted fields keep their value.
      *
-     * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project does not exist.
+     * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project or the folder does not
+     * exist, and 400 when `folderId` is given for a personal project.
      *
      * @example
      * const project = await todoist.projects.updateProject({
@@ -249,6 +252,7 @@ export const createProjectsResource = (http: HttpClient) => {
           is_favorite: request.isFavorite,
           view_style: request.viewStyle,
           is_collapsed: request.isCollapsed,
+          folder_id: request.folderId,
         } satisfies BodyKeys<'update_project_api_v1_projects__project_id__post'>,
       });
       return mapProject(response);
@@ -274,7 +278,7 @@ export const createProjectsResource = (http: HttpClient) => {
     },
     /**
      * Makes an archived project active again and returns it. A personal project is restored only for you; a workspace
-     * project, for all its applicable workspace users.
+     * project, for all its applicable workspace users. A sub-project comes back without its parent (`parentId: null`).
      *
      * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project does not exist.
      */

@@ -151,7 +151,10 @@ export interface CreateTaskRequest {
   deadlineDate?: string;
   /** ID of a user, from `projects.getProjectColaborators` or `user.getUser`. */
   assigneeId?: string;
-  /** Positive whole number of `durationUnit`, which is required with it. */
+  /**
+   * Positive whole number of `durationUnit`, which is required with it. When the user's plan does not include
+   * durations, Todoist ignores it without an error.
+   */
   duration?: number;
   durationUnit?: 'minute' | 'day';
 }
@@ -180,7 +183,10 @@ export interface UpdateTaskRequest {
   deadlineDate?: string | null;
   /** ID of a user, from `projects.getProjectColaborators` or `user.getUser`. `null` removes the assignee. */
   assigneeId?: string | null;
-  /** Positive whole number of `durationUnit`, which is required with it. `null` in both removes the duration. */
+  /**
+   * Positive whole number of `durationUnit`, which is required with it. `null` in both removes the duration. When the
+   * user's plan does not include durations, Todoist ignores it without an error.
+   */
   duration?: number | null;
   durationUnit?: 'minute' | 'day' | null;
 }

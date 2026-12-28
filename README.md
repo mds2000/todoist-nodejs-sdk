@@ -77,8 +77,8 @@ console.log(stats.karma, stats.goals.currentDailyStreak.count);
 
 List endpoints are cursor-paginated by the Todoist API v1. The SDK hides that by default:
 
-- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getSharedLabels`, `getComments`, `getReminders`, `getActivities`) walk every page and return a plain array. Pass `limit` to get at most that many results.
-- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getSharedLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`) return a single page, for when you want to paginate yourself:
+- **List methods** (`getTasks`, `getTasksByFilter`, `getCompletedTasks`, `getProjects`, `getArchivedProjects`, `searchProjects`, `getProjectColaborators`, `getSections`, `getArchivedSections`, `searchSections`, `getLabels`, `searchLabels`, `getSharedLabels`, `getComments`, `getReminders`, `getActivities`, `getFolders`) walk every page and return a plain array. Pass `limit` to get at most that many results.
+- **`*Page` methods** (`getTasksPage`, `getTasksByFilterPage`, `getCompletedTasksPage`, `getProjectsPage`, `getArchivedProjectsPage`, `searchProjectsPage`, `getProjectColaboratorsPage`, `getSectionsPage`, `getArchivedSectionsPage`, `searchSectionsPage`, `getLabelsPage`, `searchLabelsPage`, `getSharedLabelsPage`, `getCommentsPage`, `getRemindersPage`, `getActivitiesPage`, `getFoldersPage`) return a single page, for when you want to paginate yourself:
 
 ```typescript
 type Paginated<T> = {
@@ -152,6 +152,35 @@ const sharedLabels = await todoist.labels.getSharedLabels({ omitPersonal: true }
 await todoist.labels.renameSharedLabel({ name: 'waiting', newName: 'follow-up' });
 await todoist.labels.removeSharedLabel('errands');
 ```
+
+### Filters
+
+```typescript
+// Every saved filter
+const filters = await todoist.filters.getFilters();
+
+// Tasks of a saved filter
+const filterTasks = await todoist.tasks.getTasksByFilter({ query: filters[0].query });
+
+// Create a filter
+const newFilter = await todoist.filters.createFilter({
+  name: 'Urgent',
+  query: 'p1 & today',
+  color: 'berry_red',
+  isFavorite: true,
+});
+
+// Update a filter (only the fields you pass change)
+const updatedFilter = await todoist.filters.updateFilter({
+  filterId: 'filter-id',
+  query: '(p1 | p2) & today',
+});
+
+// Delete a filter (its tasks are kept)
+await todoist.filters.deleteFilter('filter-id');
+```
+
+The number of filters depends on the plan of the user. Todoist saves `query` without checking that it is valid. The first three methods make two requests to `/sync` each: to change many filters at once, use [`sync.write`](#sync).
 
 ### Comments
 
@@ -411,6 +440,76 @@ const events = await todoist.activities.getActivities({
 
 The API calls tasks `item` and comments `note`. The SDK uses `task` and `comment`, both in filters and in results.
 
+### Workspaces and folders
+
+For teams. The `workspaceId` and `folderId` of a project tell where it is.
+
+```typescript
+// Every workspace that you are a member of, with the main fields
+const workspaces = await todoist.workspaces.getWorkspaces();
+
+// One workspace with every field, such as your role and the number of members
+const workspace = await todoist.workspaces.getWorkspaceById('workspace-id');
+
+// Folders of a workspace
+const folders = await todoist.folders.getFolders({ workspaceId: workspace.id });
+
+// Create, rename and delete a folder (its projects are kept, outside the folder)
+const folder = await todoist.folders.createFolder({ name: 'Design', workspaceId: workspace.id });
+await todoist.folders.updateFolder({ folderId: folder.id, name: 'Product design' });
+await todoist.folders.deleteFolder(folder.id);
+
+// Create a project in the workspace, move it into a folder, and take it out
+const project = await todoist.projects.createProject({ name: 'New logo', workspaceId: workspace.id });
+await todoist.projects.updateProject({ projectId: project.id, folderId: 'folder-id' });
+await todoist.projects.updateProject({ projectId: project.id, folderId: null });
+```
+
+The invite code of a workspace is never part of the result, because anyone who has it can join.
+
+### Sync
+
+`sync` reads and changes many things in one request, through the `/sync` endpoint that the Todoist apps use.
+
+`read` returns everything the first time, and then only what changed. The SDK does not store anything: keep the `syncToken` and your copy of the data.
+
+```typescript
+const first = await todoist.sync.read({ resourceTypes: ['tasks', 'projects'] });
+// { syncToken, fullSync: true, tasks: [...], projects: [...], ... }
+
+// Later: only what changed since then, including deleted and completed tasks
+const changes = await todoist.sync.read({ resourceTypes: ['tasks', 'projects'], syncToken: first.syncToken });
+for (const task of changes.tasks) {
+  if (task.isDeleted) console.log(`Deleted: ${task.id}`);
+}
+```
+
+- Check `fullSync` in every result: when it is `true`, replace your copy instead of updating it. Todoist also returns everything when it does not recognize the `syncToken`.
+- Deleted objects keep their `id`, but their names and contents are empty. When a project is deleted, its tasks may not be returned: remove them from your copy too.
+
+`write` sends up to 100 commands in one request. They are the ones in the [Todoist Sync guide](https://developer.todoist.com/api/v1/sync/overview.md), with camelCase arguments: a task is an `item` and a comment is a `note`. A `tempId` lets a command use something that an earlier one creates.
+
+```typescript
+const result = await todoist.sync.write([
+  { type: 'project_add', tempId: 'moving', args: { name: 'Moving house' } },
+  { type: 'item_add', args: { content: 'Pack', projectId: 'moving' } },
+  { type: 'filter_add', args: { name: 'Urgent', query: 'p1 & today' } },
+]);
+
+result.tempIdMapping.moving; // real ID of the project
+
+// A failed command does not throw, and the others are still applied
+if (!result.ok) {
+  for (const { type, error } of result.results) {
+    if (error) console.log(`${type} failed: ${error.message}`);
+  }
+}
+```
+
+To attach a file in `note_add`, pass the result of `uploads.uploadFile`: unlike `createComment`, it does not accept external URLs.
+
+To retry safely after a timeout or a 5xx error, set the `uuid` of each command yourself and send the same ones again: Todoist skips the commands that already succeeded.
+
 ### Error Handling
 
 ```typescript
@@ -433,6 +532,8 @@ try {
 }
 ```
 
+`error.message` includes the argument that Todoist rejected and why, when the API says so: `Todoist API error (400): Invalid argument value (file_attachment: file_url contains disallowed URL)`. The text can change, so use `status` and `errorTag` in code.
+
 ### Rate Limits
 
 When Todoist rate-limits a request, the SDK throws a `TodoistError` with `status` 429 and, when the API provides it, `retryAfter` in seconds. It does not retry for you:
@@ -454,7 +555,7 @@ const withRetry = async <T>(call: () => Promise<T>, maxRetries = 3): Promise<T> 
 const tasks = await withRetry(() => todoist.tasks.getTasks());
 ```
 
-- Todoist only publishes request rates for its `/sync` endpoint, which this SDK does not use: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints used here, so handle 429 instead of counting requests.
+- Todoist only publishes request rates for its `/sync` endpoint, used by the `sync` methods: 1000 partial and 100 full syncs per user every 15 minutes. It gives no number for the endpoints of the other methods, so handle 429 instead of counting requests.
 - List methods such as `getTasks` make one request for every 200 results. Pass `limit` when you do not need them all. If one page fails, the whole call throws; to keep the pages you already have, use the `*Page` methods.
 - Other limits: 1 MiB per request body and 15 seconds of processing per request. For uploads, the size depends on the user's plan and the processing limit is 5 minutes.
 
@@ -527,6 +628,13 @@ new Todoist({ apiKey: string });
 - `renameSharedLabel(request: { name, newName }): Promise<void>`
 - `removeSharedLabel(name: string): Promise<void>`
 
+##### Filters
+
+- `getFilters(): Promise<Filter[]>`
+- `createFilter(request: CreateFilterRequest): Promise<Filter>`
+- `updateFilter(request: UpdateFilterRequest): Promise<Filter>`
+- `deleteFilter(filterId: string): Promise<void>`
+
 ##### Comments
 
 - `getComments(request: { taskId | projectId, limit? }): Promise<Comment[]>`
@@ -572,6 +680,25 @@ new Todoist({ apiKey: string });
 - `getActivities(request?: GetActivitiesRequest): Promise<ActivityEvent[]>`
 - `getActivitiesPage(request?: GetActivitiesPageRequest): Promise<Paginated<ActivityEvent>>`
 
+##### Workspaces
+
+- `getWorkspaces(): Promise<WorkspaceSummary[]>`
+- `getWorkspaceById(workspaceId: string): Promise<Workspace>`
+
+##### Folders
+
+- `getFolders(request: { workspaceId, limit? }): Promise<Folder[]>`
+- `getFoldersPage(request: { workspaceId, cursor?, limit? }): Promise<Paginated<Folder>>`
+- `getFolderById(folderId: string): Promise<Folder>`
+- `createFolder(request: CreateFolderRequest): Promise<Folder>`
+- `updateFolder(request: UpdateFolderRequest): Promise<Folder>`
+- `deleteFolder(folderId: string): Promise<void>`
+
+##### Sync
+
+- `read(request: SyncReadRequest): Promise<SyncReadResult>`
+- `write(commands: SyncCommand[]): Promise<SyncWriteResult>`
+
 ## TypeScript Support
 
 This SDK is written in TypeScript and includes comprehensive type definitions:
@@ -587,10 +714,15 @@ import {
   type Project,
   type Section,
   type Label,
+  type Filter,
+  type Workspace,
+  type WorkspaceSummary,
+  type Folder,
   type Comment,
   type User,
   type ProductivityStats,
   type Paginated,
+  type SyncCommand,
   type CompletedTask,
   type GetTasksRequest,
   type GetTasksByFilterRequest,
@@ -688,9 +820,28 @@ npm run api:drift
 # Unit tests
 npm test
 
+# End-to-end tests against the real Todoist API (see below)
+npm run test:e2e
+
 # Build the project
 npm run build
 ```
+
+#### End-to-end tests
+
+`npm run test:e2e` checks every method against the real API, to find changes in Todoist that the unit tests cannot see. To run one resource, add its name: `npm run test:e2e -- projects`.
+
+**Use a separate Todoist account for them, never your own.** They need Node.js 20.12 or later, and:
+
+1. A workspace named `Test team` in that account.
+2. A `.env` file with the token and the user ID of that account. Without the ID, the command stops and prints it.
+
+```bash
+TODOIST_API_KEY=token-of-the-test-account
+TODOIST_E2E_USER_ID=user-id-of-the-test-account
+```
+
+If the account is not the expected one, nothing is created. Everything that the tests create has a name that starts with `sdk-e2e-`, and is deleted at the end, or in the next run if one is interrupted. Do not run them twice at the same time. Tests of features that the plan of the account does not include are skipped.
 
 ## License
 

@@ -65,7 +65,7 @@ export const createCommentsResource = (http: HttpClient) => {
       return mapPage(response, mapComment);
     },
     /**
-     * Returns one comment.
+     * Returns one comment. A deleted comment is still returned, with `isDeleted: true`.
      *
      * @throws {TodoistError} When `commentId` is missing. With `status` 404 when the comment does not exist.
      */

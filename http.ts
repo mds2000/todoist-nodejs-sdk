@@ -14,6 +14,10 @@ export const resources = {
   comments: 'comments',
   user: 'user',
   uploads: 'uploads',
+  sync: 'sync',
+  filters: 'filters',
+  workspaces: 'workspaces',
+  folders: 'folders',
 };
 
 export enum Method {
@@ -57,6 +61,13 @@ const parseRetryAfter = (header: string | null | undefined): number | undefined 
   return Math.max(0, Math.ceil((date - Date.now()) / 1000));
 };
 
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** What the API says about the cause of an error, such as `color: Invalid color`. Empty when it says nothing. */
+const explain = (errorExtra: any): string =>
+  // The reason is in `explanation` or, more often, in `expected`.
+  [errorExtra?.argument, [errorExtra?.explanation, errorExtra?.expected].find(isText)].filter(isText).join(': ');
+
 /** Authenticated transport shared by every resource. Not part of the public API. */
 export class HttpClient {
   private readonly apiKey: string;
@@ -84,6 +95,22 @@ export class HttpClient {
     }
   }
 
+  /** Error for a failed request, or for a failed command of a sync request, from the body that the API sent. */
+  toApiError(body: any, status?: number, retryAfter?: number): TodoistError {
+    const errorBody = body && typeof body === 'object' ? body : undefined;
+    const reason = errorBody?.error ?? (status ? `HTTP ${status}` : 'Unknown error');
+    const explanation = explain(errorBody?.error_extra);
+    const bodyRetryAfter = errorBody?.error_extra?.retry_after;
+    const message = `Todoist API error${status ? ` (${status})` : ''}: ${reason}${explanation && ` (${explanation})`}`;
+    return new TodoistError(this.redact(message), {
+      status,
+      retryAfter: retryAfter ?? (typeof bodyRetryAfter === 'number' ? bodyRetryAfter : undefined),
+      errorTag: errorBody?.error_tag,
+      errorCode: errorBody?.error_code,
+      cause: this.redactDeep(errorBody),
+    });
+  }
+
   async callTodoistApi<T = any>({ resource, method, body, query }: TodoistCallArgs): Promise<T> {
     let url = `${todoistApiUrl}${resource}`;
     if (query) {
@@ -95,7 +122,7 @@ export class HttpClient {
       if (qs) url += `?${qs}`;
     }
 
-    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    const isForm = body instanceof URLSearchParams || (typeof FormData !== 'undefined' && body instanceof FormData);
 
     let response: Response;
     try {
@@ -103,7 +130,7 @@ export class HttpClient {
         method,
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
-          // `fetch` sets the multipart `Content-Type` itself, because it has to include the boundary.
+          // `fetch` sets the `Content-Type` of a form itself. A multipart one has to include the boundary.
           ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         },
         body: isForm ? body : body ? JSON.stringify(body) : undefined,
@@ -126,19 +153,7 @@ export class HttpClient {
     }
 
     if (!response.ok) {
-      const status = response.status;
-      const errorBody = responseJson && typeof responseJson === 'object' ? responseJson : undefined;
-      const retryAfter =
-        parseRetryAfter(response.headers?.get?.('Retry-After')) ??
-        (typeof errorBody?.error_extra?.retry_after === 'number' ? errorBody.error_extra.retry_after : undefined);
-      const reason = errorBody?.error ?? (status ? `HTTP ${status}` : 'Unknown error');
-      throw new TodoistError(this.redact(`Todoist API error${status ? ` (${status})` : ''}: ${reason}`), {
-        status,
-        retryAfter,
-        errorTag: errorBody?.error_tag,
-        errorCode: errorBody?.error_code,
-        cause: this.redactDeep(errorBody),
-      });
+      throw this.toApiError(responseJson, response.status, parseRetryAfter(response.headers?.get?.('Retry-After')));
     }
 
     if (responseJson === undefined) {

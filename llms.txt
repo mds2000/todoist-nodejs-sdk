@@ -35,8 +35,8 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `getProjectColaborators({ projectId, limit?, publicKey? }): Promise<ProjectColaborator[]>` (the method is spelled this way)
 - `getProjectColaboratorsPage({ projectId, publicKey?, cursor?, limit? }): Promise<Paginated<ProjectColaborator>>`
 - `getProjectPermissions(): Promise<ProjectPermissions>`
-- `createProject({ name, description?, parentId?, color?, isFavorite?, viewStyle? }): Promise<Project>`
-- `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed? }): Promise<Project>`
+- `createProject({ name, description?, parentId?, workspaceId?, color?, isFavorite?, viewStyle? }): Promise<Project>` (a personal project unless `workspaceId` is given)
+- `updateProject({ projectId, name?, description?, color?, isFavorite?, viewStyle?, isCollapsed?, folderId? }): Promise<Project>` (`folderId` moves a workspace project into a folder; `null` takes it out)
 - `archiveProject(projectId): Promise<Project>` (a personal project is archived only for the caller; a workspace project, for every workspace user)
 - `unarchiveProject(projectId): Promise<Project>`
 - `deleteProject(projectId): Promise<void>` (also deletes its sections and tasks)
@@ -71,6 +71,17 @@ const today = await todoist.tasks.getTasksByFilter({ query: 'today | overdue' })
 - `renameSharedLabel({ name, newName }): Promise<void>` (changes every active task that has the label, for example in shared projects; `newName` is cut to 128 characters)
 - `removeSharedLabel(name): Promise<void>` (removes the label from every active task that has it, for example in shared projects; the tasks are kept)
 - With the name of a personal label, `renameSharedLabel` and `removeSharedLabel` change the tasks but not the label itself. A name that no task has is not an error.
+
+## filters
+
+Saved filters. To get the tasks of one, pass its `query` to `tasks.getTasksByFilter`.
+
+- `getFilters(): Promise<Filter[]>` (all of them, sorted by `orderKey`; there is no `getFiltersPage`)
+- `createFilter({ name, query, description?, color?, isFavorite?, orderKey? }): Promise<Filter>`
+- `updateFilter({ filterId, name?, query?, description?, color?, isFavorite?, orderKey? }): Promise<Filter>` (at least one field besides `filterId`)
+- `deleteFilter(filterId): Promise<void>` (the tasks are kept)
+- Todoist saves `query` without checking that it is valid. In `updateFilter`, a filter that does not exist is `status` 400 with `errorTag` `FILTER_NOT_FOUND`, not 404 (`deleteFilter` does give 404).
+- `getFilters`, `createFilter` and `updateFilter` make two requests to `/sync` each. To change many filters, use `sync.write`.
 
 ## comments
 
@@ -133,11 +144,44 @@ The activity log. The user plan decides whether it is available and how many day
 - Dates are ISO 8601; `dateTo` is exclusive.
 - `extraData` has the details of the event in camelCase, such as `content` and `lastContent`; its fields depend on the event.
 
+## workspaces
+
+- `getWorkspaces(): Promise<WorkspaceSummary[]>` (the teams that the user is a member of; no pages)
+- `getWorkspaceById(workspaceId): Promise<Workspace>`
+- `WorkspaceSummary` has `name`, `plan`, `createdAt` and sharing settings. `Workspace` adds `role` (`ADMIN`, `MEMBER`, `GUEST` or `null`), member and project counts, `pendingInvitations` and logos. The invite code is left out on purpose.
+
+## folders
+
+Folders group the projects of a workspace. The `folderId` of a project is the ID of its folder.
+
+- `getFolders({ workspaceId, limit? }): Promise<Folder[]>`
+- `getFoldersPage({ workspaceId, cursor?, limit? }): Promise<Paginated<Folder>>`
+- `getFolderById(folderId): Promise<Folder>`
+- `createFolder({ name, workspaceId }): Promise<Folder>`
+- `updateFolder({ folderId, name }): Promise<Folder>`
+- The position of a folder (`defaultOrderKey`) is read only: the API ignores it in requests.
+- `deleteFolder(folderId): Promise<void>` (its projects are kept, outside the folder)
+
+## sync
+
+Many reads or changes in one request, through `/sync`.
+
+- `read({ resourceTypes, syncToken? }): Promise<SyncReadResult>` (`resourceTypes` is a list of `tasks`, `projects`, `sections`, `labels`, `comments`, `reminders`, `filters` and `user`. Without `syncToken`, all the active data; with the `syncToken` of the previous result, only what changed)
+- `write(commands): Promise<SyncWriteResult>` (1 to 100 commands `{ type, args, tempId?, uuid? }`, applied in order)
+
+- `SyncReadResult` is `{ syncToken, fullSync, tasks, projects, sections, labels, comments, reminders, filters, user }`. Types that were not requested or did not change are `[]` (`user`: `null`). In an incremental sync, `isDeleted: true` marks what to remove; completed tasks have `checked: true`. The SDK stores nothing.
+- If `fullSync` is `true`, replace your copy: it also happens, without an error, when Todoist does not recognize the `syncToken`. Deleted objects have their `id` but empty names and contents, and the tasks of a deleted project may not be returned.
+- `fileAttachment` in `note_add` must be the result of `uploads.uploadFile`; external URLs are rejected (`createComment` accepts them).
+- Command types are those of the Todoist Sync guide: a task is `item`, a comment is `note`. Typed: `item_add`, `item_update`, `item_move`, `item_close`, `item_complete`, `item_uncomplete`, `item_delete`, and `_add`, `_update` and `_delete` for `project`, `section`, `label`, `note` and `filter`. Any other type is accepted. Arguments are camelCase (`projectId`, `itemId`); in commands that are not typed, nested objects are sent as they are.
+- `tempId` stands for the ID of an object in later commands of the same call. Real IDs are in `result.tempIdMapping`, only for commands with a `tempId`.
+- A failed command does NOT throw: check `result.ok`, and `error` in each entry of `result.results`. The other commands are still applied.
+- To retry after a timeout or 5xx, set `uuid` in each command and send the same ones: Todoist skips those that succeeded.
+
 ## Errors
 
-Every failure throws `TodoistError`, with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. The SDK does not retry. The API token is redacted.
+Every failure throws `TodoistError` (except a failed command in `sync.write`), with `message` and, when available, `status`, `retryAfter` (seconds, on 429), `errorTag`, `errorCode` and `cause`. `message` includes the argument that Todoist rejected and why, when the API says so; use `status` and `errorTag` in code, not the text. The SDK does not retry. The API token is redacted.
 
-Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync`, which this SDK does not use, so do not assume a number for these methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
+Rate limits: on 429, wait `retryAfter` seconds before retrying. Todoist publishes request rates only for `/sync` (the `sync` methods): 1000 incremental and 100 full syncs per user every 15 minutes. Do not assume a number for the other methods. `getX` list methods make one request per 200 results: pass `limit` when you do not need them all. Details: https://developer.todoist.com/api/v1/request-limits.md
 
 ## Links
 

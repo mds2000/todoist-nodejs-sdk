@@ -6,7 +6,7 @@ describe('api-coverage.json', () => {
   const sdkMethods = Object.entries(todoist).flatMap(([namespace, methods]) =>
     Object.keys(methods).map((method) => `${namespace}.${method}`),
   );
-  const documented = new Set(Object.values(coverage.supported));
+  const documented = new Set([...Object.values(coverage.supported), ...Object.keys(coverage.outsideSpec)]);
 
   it('only lists SDK methods that exist', () => {
     expect([...documented].filter((method) => !sdkMethods.includes(method))).toEqual([]);
