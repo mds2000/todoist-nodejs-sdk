@@ -820,9 +820,28 @@ npm run api:drift
 # Unit tests
 npm test
 
+# End-to-end tests against the real Todoist API (see below)
+npm run test:e2e
+
 # Build the project
 npm run build
 ```
+
+#### End-to-end tests
+
+`npm run test:e2e` checks every method against the real API, to find changes in Todoist that the unit tests cannot see. To run one resource, add its name: `npm run test:e2e -- projects`.
+
+**Use a separate Todoist account for them, never your own.** They need Node.js 20.12 or later, and:
+
+1. A workspace named `Test team` in that account.
+2. A `.env` file with the token and the user ID of that account. Without the ID, the command stops and prints it.
+
+```bash
+TODOIST_API_KEY=token-of-the-test-account
+TODOIST_E2E_USER_ID=user-id-of-the-test-account
+```
+
+If the account is not the expected one, nothing is created. Everything that the tests create has a name that starts with `sdk-e2e-`, and is deleted at the end, or in the next run if one is interrupted. Do not run them twice at the same time. Tests of features that the plan of the account does not include are skipped.
 
 ## License
 
