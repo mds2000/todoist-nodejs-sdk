@@ -147,7 +147,7 @@ export interface GetProjectColaboratorsPageRequest
 export interface CreateProjectRequest {
   name: string;
   description?: string;
-  /** ID of the parent project, to create a sub-project. */
+  /** ID of the parent project, to create a sub-project. The API ignores it when `workspaceId` is given. */
   parentId?: string | number;
   /** ID of the workspace to create the project in. Omit it to create a personal project. */
   workspaceId?: string;

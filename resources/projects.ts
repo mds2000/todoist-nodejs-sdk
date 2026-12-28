@@ -193,7 +193,7 @@ export const createProjectsResource = (http: HttpClient) => {
      * the workspace, use `updateProject` with `folderId`.
      *
      * @throws {TodoistError} When `name` is missing. With `status` when Todoist rejects the project: for example, when
-     * the limit of active projects of the user's plan is reached.
+     * the limit of active projects of the user's plan is reached, or 404 when the workspace does not exist.
      *
      * @example
      * const project = await todoist.projects.createProject({
@@ -226,7 +226,8 @@ export const createProjectsResource = (http: HttpClient) => {
     /**
      * Updates a project and returns it. Omitted fields keep their value.
      *
-     * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project does not exist.
+     * @throws {TodoistError} When `projectId` is missing. With `status` 404 when the project or the folder does not
+     * exist, and 400 when `folderId` is given for a personal project.
      *
      * @example
      * const project = await todoist.projects.updateProject({
