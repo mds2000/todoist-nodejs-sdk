@@ -409,9 +409,28 @@ await todoist.comments.createComment({
   attachment: upload,
 });
 
-// Delete an uploaded file
+// Delete an uploaded file. The comments that have it attached can no longer open it
 await todoist.uploads.deleteUpload(upload.fileUrl);
 ```
+
+### Helpers
+
+Common jobs that need several requests. The methods of the other groups make one request, or one per page.
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+// Upload a file and add it to a task (or a project) as a comment
+const comment = await todoist.helpers.attachFile({
+  taskId: 'task-id',
+  file: await readFile('agenda.pdf'),
+  fileName: 'agenda.pdf',
+  fileType: 'application/pdf',
+  content: 'The agenda', // optional: the file name by default
+});
+```
+
+If Todoist rejects the comment, the uploaded file is deleted.
 
 ### Activity log
 
@@ -698,6 +717,10 @@ new Todoist({ apiKey: string });
 
 - `read(request: SyncReadRequest): Promise<SyncReadResult>`
 - `write(commands: SyncCommand[]): Promise<SyncWriteResult>`
+
+##### Helpers
+
+- `attachFile(request: AttachFileRequest): Promise<Comment>`
 
 ## TypeScript Support
 

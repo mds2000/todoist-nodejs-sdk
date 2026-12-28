@@ -62,7 +62,8 @@ export const createUploadsResource = (http: HttpClient) => ({
     return mapUpload(response);
   },
   /**
-   * Deletes an uploaded file. It must belong to the authenticated user.
+   * Deletes an uploaded file. It must belong to the authenticated user. A comment that has it attached keeps the
+   * attachment, but the file can no longer be downloaded.
    *
    * @param fileUrl The `fileUrl` that `uploadFile` returned. The `fileUrl` of a comment attachment is a different URL.
    *

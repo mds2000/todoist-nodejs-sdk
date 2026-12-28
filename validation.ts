@@ -1,4 +1,4 @@
-import { TodoistError } from './types';
+import { TodoistError, type CommentParent } from './types';
 
 /**
  * Rejects filters that are empty (`''` or `null`). Only `undefined` means "no filter": an ID that is empty by mistake
@@ -14,6 +14,14 @@ export const validateFilters = <T extends object>(
     if (value === '' || value === null) {
       throw new TodoistError(`${filter} must not be empty in ${method}`);
     }
+  }
+};
+
+/** Requires a task or a project, and not both. */
+export const validateCommentParent = (request: CommentParent | undefined, method: string): void => {
+  const given = [request?.taskId, request?.projectId].filter((id) => id !== undefined && id !== null);
+  if (given.length !== 1 || !given[0]) {
+    throw new TodoistError(`exactly one of taskId or projectId is required to ${method}`);
   }
 };
 
