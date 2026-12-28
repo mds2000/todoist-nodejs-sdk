@@ -1,4 +1,4 @@
-import { TodoistArgs, TodoistError } from './types';
+import { TodoistArgs, TodoistError, type DownloadedFile } from './types';
 
 export const todoistApiUrl = 'https://api.todoist.com/api/v1/';
 
@@ -120,8 +120,10 @@ export class HttpClient {
   /**
    * Downloads a file from Todoist or from any other server. Redirects are followed by hand, to decide in each one
    * whether to send the API token: only Todoist files get it. Todoist redirects to another host to serve the file.
+   *
+   * It does not return `Blob`: this class is in the published types, which must compile without the DOM library.
    */
-  async downloadFile(fileUrl: string): Promise<Blob> {
+  async downloadFile(fileUrl: string): Promise<DownloadedFile> {
     const fail = (reason: string, details?: { status?: number; retryAfter?: number }) =>
       new TodoistError(this.redact(`Could not download the file: ${reason}`), details);
     const parse = (value: string, base?: URL): URL => {
