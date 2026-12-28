@@ -182,7 +182,7 @@ Many reads or changes in one request, through `/sync`.
 Common jobs that need several requests.
 
 - `attachFile({ taskId | projectId, file, fileName, fileType?, content?, uidsToNotify? }): Promise<Comment>` (uploads a file and adds it as a comment; exactly one of `taskId` and `projectId`; `content` is `fileName` by default. 2 requests. If Todoist rejects the comment, the file is deleted; after a network error or a 5xx it is kept, because the comment may exist)
-- `createTaskTree({ tasks, projectId?, sectionId?, parentId? }): Promise<CreateTaskTreeResult>` (each task has the fields of `createTask`, without IDs of a parent and `order`, and `subtasks?`, nested; the order is kept. 1 request for every 100 tasks)
+- `createTaskTree({ tasks, projectId?, sectionId?, parentId? }): Promise<CreateTaskTreeResult>` (each task has the fields of `createTask`, without IDs of a parent and `order`, and `subtasks?`, nested; the order is kept. 1 request for every 50 tasks)
 
 - `CreateTaskTreeResult` is `{ ok, tasks }`, with the tree of the request as `{ id, content, error?, subtasks }`. A failed task does NOT throw: `id` is `null`, `error` says why, its subtasks are not created and the other tasks are. It throws when the first request fails as a whole.
 

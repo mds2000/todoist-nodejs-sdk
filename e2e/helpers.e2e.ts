@@ -75,7 +75,8 @@ describe('helpers', () => {
         description,
         labels: [...labels].sort(),
         priority,
-        due,
+        // `string` is the text of the date, and each one writes it in its own way.
+        due: due && { ...due, string: undefined },
         projectId,
       });
       expect(fields(actual)).toEqual(fields(expected));
@@ -99,17 +100,17 @@ describe('helpers', () => {
       });
 
       expect(ok).toBe(false);
-      expect(created[0]).toMatchObject({ id: null, error: { name: 'TodoistError' } });
-      expect(created[0]?.subtasks[0]).toMatchObject({ id: null, error: { name: 'TodoistError' } });
       // In any project: it could have ended in the Inbox.
       const all = contents(await tasks.getTasks());
       expect(all).toContain(`${tag} good`);
       expect(all).not.toContain(`${tag} bad`);
       expect(all).not.toContain(`${tag} orphan`);
+      expect(created[0]).toMatchObject({ id: null, error: { name: 'TodoistError' } });
+      expect(created[0]?.subtasks[0]).toMatchObject({ id: null, error: { name: 'TodoistError' } });
     });
 
-    it('creates more than 100 tasks', async () => {
-      const subtasks = Array.from({ length: 105 }, (_item, index) => ({ content: String(index) }));
+    it('creates more than 50 tasks, in two requests', async () => {
+      const subtasks = Array.from({ length: 55 }, (_item, index) => ({ content: String(index) }));
       const { ok, tasks: created } = await helpers.createTaskTree({
         projectId,
         tasks: [{ content: 'many', subtasks }],

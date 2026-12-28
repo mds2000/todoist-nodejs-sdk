@@ -212,8 +212,8 @@ describe('Todoist Helpers', () => {
 
     it.each([
       [{ dueDate: '2030-01-31' }, { date: '2030-01-31' }],
-      [{ dueDatetime: '2030-01-31T12:00:00Z' }, { date: '2030-01-31T12:00:00Z', timezone: 'UTC' }],
-      [{ dueDatetime: '2030-01-31T12:00:00.000+02:00' }, { date: '2030-01-31T10:00:00Z', timezone: 'UTC' }],
+      [{ dueDatetime: '2030-01-31T12:00:00Z' }, { date: '2030-01-31T12:00:00Z' }],
+      [{ dueDatetime: '2030-01-31T12:00:00.000+02:00' }, { date: '2030-01-31T10:00:00Z' }],
       [{ dueDatetime: '2030-01-31T12:00:00' }, { date: '2030-01-31T12:00:00' }],
       [{ dueDatetime: 'not a date Z' }, { date: 'not a date Z' }],
     ])('sends %j as %j', async (due, expected) => {
@@ -248,23 +248,23 @@ describe('Todoist Helpers', () => {
 
     const many = (length: number) => Array.from({ length }, (_item, index) => ({ content: `s${index}` }));
 
-    it('splits more than 100 tasks, with the real ID of a parent from an earlier request', async () => {
+    it('splits more than 50 tasks, with the real ID of a parent from an earlier request', async () => {
       mockFetch.mockImplementation(answer);
 
-      const { ok, tasks } = await todoist.helpers.createTaskTree({ tasks: [{ content: 'a', subtasks: many(150) }] });
+      const { ok, tasks } = await todoist.helpers.createTaskTree({ tasks: [{ content: 'a', subtasks: many(70) }] });
 
       expect(ok).toBe(true);
       expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect([commands(0).length, commands(1).length]).toEqual([100, 51]);
+      expect([commands(0).length, commands(1).length]).toEqual([50, 21]);
       expect(commands(1).every(({ args }) => args.parent_id === 'id of a')).toBe(true);
-      expect(tasks[0]?.subtasks.map(({ id }) => id)).toEqual(many(150).map(({ content }) => `id of ${content}`));
+      expect(tasks[0]?.subtasks.map(({ id }) => id)).toEqual(many(70).map(({ content }) => `id of ${content}`));
     });
 
     it('does not send the subtasks of a task that failed in an earlier request', async () => {
       mockFetch.mockImplementation(answer);
 
       const { tasks } = await todoist.helpers.createTaskTree({
-        tasks: [{ content: 'bad', subtasks: many(150) }, { content: 'c' }],
+        tasks: [{ content: 'bad', subtasks: many(70) }, { content: 'c' }],
       });
 
       expect(commands(1).map(({ args }) => args.content)).toEqual(['c']);
@@ -274,20 +274,20 @@ describe('Todoist Helpers', () => {
 
     it('throws when the first request fails', async () => {
       mockFetch.mockResolvedValue(errorResponse(429, {}, { 'Retry-After': '30' }));
-      await expect(todoist.helpers.createTaskTree({ tasks: many(150) })).rejects.toMatchObject({ retryAfter: 30 });
+      await expect(todoist.helpers.createTaskTree({ tasks: many(70) })).rejects.toMatchObject({ retryAfter: 30 });
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the created IDs when a later request fails, and stops', async () => {
       mockFetch.mockImplementationOnce(answer).mockResolvedValueOnce(errorResponse(429, {}, { 'Retry-After': '30' }));
 
-      const { ok, tasks } = await todoist.helpers.createTaskTree({ tasks: many(250) });
+      const { ok, tasks } = await todoist.helpers.createTaskTree({ tasks: many(120) });
 
       expect(ok).toBe(false);
       expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(tasks[99]).toMatchObject({ id: 'id of s99' });
-      expect(tasks[100]).toMatchObject({ id: null, error: { status: 429, retryAfter: 30 } });
-      expect(tasks[249]).toMatchObject({ id: null, error: { message: 'Not sent, because an earlier request failed' } });
+      expect(tasks[49]).toMatchObject({ id: 'id of s49' });
+      expect(tasks[50]).toMatchObject({ id: null, error: { status: 429, retryAfter: 30 } });
+      expect(tasks[119]).toMatchObject({ id: null, error: { message: 'Not sent, because an earlier request failed' } });
     });
 
     it.each([

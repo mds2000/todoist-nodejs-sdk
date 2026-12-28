@@ -14,7 +14,7 @@ import {
 import { validateFilters } from '../validation';
 
 /** Most commands that the API accepts in one request. */
-export const MAX_COMMANDS = 100;
+const MAX_COMMANDS = 100;
 
 /** `notes` also returns the comments of projects, in `project_notes`. */
 const RAW_RESOURCE_TYPES: Record<SyncResourceType, string> = {
@@ -148,12 +148,15 @@ export const createSyncResource = (http: HttpClient) => {
         }
         return { uuid, type, ok: false, error: http.toApiError(status, status?.http_code) };
       });
+      const failedTempIds = new Set(rawCommands.filter((_command, index) => !results[index]?.ok).map((c) => c.temp_id));
       return {
         ok: results.every(({ ok }) => ok),
         results,
-        // Only the IDs of the caller, not the generated ones.
+        // Only the IDs of the caller, not the generated ones. Todoist also sends an ID for commands that failed.
         tempIdMapping: Object.fromEntries(
-          Object.entries(response.temp_id_mapping ?? {}).filter(([tempId]) => tempIds.has(tempId)),
+          Object.entries(response.temp_id_mapping ?? {}).filter(
+            ([tempId]) => tempIds.has(tempId) && !failedTempIds.has(tempId),
+          ),
         ),
       };
     },

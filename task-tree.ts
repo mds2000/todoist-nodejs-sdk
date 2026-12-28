@@ -1,5 +1,11 @@
 import { TodoistError, type CreatedTaskNode, type SyncCommandArgs, type SyncDue, type TaskTreeNode } from './types';
 
+/**
+ * Tasks in each request. `/sync` takes 100 commands, but creating that many tasks can take longer than the 15 seconds that
+ * Todoist gives to a request.
+ */
+export const TASKS_PER_REQUEST = 50;
+
 /** A task of the tree, with the entry of its parent and the part of the result that belongs to it. */
 export interface TaskEntry {
   task: TaskTreeNode;
@@ -39,11 +45,11 @@ export const validateTaskTree = (entries: readonly TaskEntry[], method: string):
   }
 };
 
-/** `/sync` needs the timezone of a time that is not floating, and the time in UTC. */
+/** `/sync` only takes UTC for a time that is not floating. Todoist then uses the timezone of the user. */
 const toFixedDue = (dateTime: string): SyncDue => {
   const time = /(Z|[+-]\d{2}:?\d{2})$/i.test(dateTime) ? Date.parse(dateTime) : NaN;
   if (Number.isNaN(time)) return { date: dateTime };
-  return { date: new Date(time).toISOString().replace(/\.\d+Z$/, 'Z'), timezone: 'UTC' };
+  return { date: new Date(time).toISOString().replace(/\.\d+Z$/, 'Z') };
 };
 
 const toDue = ({ dueString, dueDate, dueDatetime, dueLang }: TaskTreeNode): SyncDue | undefined => {

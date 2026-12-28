@@ -1,4 +1,4 @@
-import { flattenTaskTree, toItemAddArgs, validateTaskTree, type TaskEntry } from '../task-tree';
+import { flattenTaskTree, TASKS_PER_REQUEST, toItemAddArgs, validateTaskTree, type TaskEntry } from '../task-tree';
 import {
   TodoistError,
   type AttachFileRequest,
@@ -9,7 +9,7 @@ import {
 import { validateCommentParent, validateFilters } from '../validation';
 import type { createCommentsResource } from './comments';
 import type { createSectionsResource } from './sections';
-import { MAX_COMMANDS, type createSyncResource } from './sync';
+import type { createSyncResource } from './sync';
 import type { createUploadsResource } from './uploads';
 
 interface HelperResources {
@@ -69,7 +69,7 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
   },
   /**
    * Creates tasks with nested subtasks, in the given order, and returns their IDs in a tree of the same shape. Makes 1
-   * request for every 100 tasks, and 1 more to find the project when there is a `sectionId` without a `projectId`.
+   * request for every 50 tasks, and 1 more to find the project when there is a `sectionId` without a `projectId`.
    *
    * **A task that fails does not throw**: check `ok`, and the `error` of each task. Its subtasks are not created, and
    * the other tasks are. When a request after the first one fails, its tasks and the ones that were not sent yet have
@@ -118,7 +118,7 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
     let requests = 0;
     while (pending.length > 0) {
       const batch: TaskEntry[] = [];
-      while (pending.length > 0 && batch.length < MAX_COMMANDS) {
+      while (pending.length > 0 && batch.length < TASKS_PER_REQUEST) {
         const entry = pending.shift()!;
         if (!parentFailed(entry)) batch.push(entry);
       }
@@ -130,7 +130,7 @@ export const createHelpersResource = ({ comments, sections, sync, uploads }: Hel
         batch.forEach((entry, index) => {
           entry.result.id = tempIdMapping[entry.tempId] ?? null;
           const error = results[index]?.error;
-          // Todoist only says that the ID of the parent is not valid.
+          // The error of Todoist is about the ID of the parent, not about the cause.
           if (error && !parentFailed(entry)) entry.result.error = error;
         });
       } catch (error) {
